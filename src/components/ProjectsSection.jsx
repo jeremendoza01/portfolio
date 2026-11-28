@@ -378,7 +378,7 @@ export default function ProjectsSection({ repos, onToast }) {
                 primary
               />
               <ProjectLink
-                href="https://simbiosis-eta.vercel.app"
+                href="https://simbiosis-tau.vercel.app/"
                 icon="bx-link-external"
                 label="demo en vivo"
                 cursor="demo"

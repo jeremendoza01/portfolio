@@ -142,7 +142,7 @@ export const REPO_META = {
   },
   simbiosis: {
     language: 'CSS',
-    homepage: 'https://simbiosis-eta.vercel.app',
+    homepage: 'https://simbiosis-tau.vercel.app/',
     description: 'Web institucional responsive y catálogo para Simbiosis Geo con CI/CD en GitHub Actions, Vercel y Zeabur.',
   },
   'Sistema-de-Trabajadores': {
@@ -244,7 +244,7 @@ export const FALLBACK_REPOS = [
   ['TdC-TP3', 'C', '2026-06', ''],
   ['Simulador-Automatas-UNViMe', 'C', '2026-06', ''],
   ['api', 'JavaScript', '2025-04', ''],
-  ['simbiosis', 'CSS', '2024-09', 'https://simbiosis-eta.vercel.app'],
+  ['simbiosis', 'CSS', '2024-09', 'https://simbiosis-tau.vercel.app/'],
   ['Sistema-de-Trabajadores', 'C', '2024-09', ''],
   ['Rick', 'JavaScript', '2024-09', 'https://rick-zeta.vercel.app'],
   ['List-App', 'JavaScript', '2024-09', 'https://list-app-murex.vercel.app'],
