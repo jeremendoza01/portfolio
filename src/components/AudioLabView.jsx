@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioRig } from '../audio/audioRig';
-import { HERO_CHORDS } from '../data/portfolioData';
 
 const CAM_OPTS = [
   { id: 'isometric', code: '01', label: 'Isométrica' },
@@ -16,16 +15,6 @@ const ANIM_MODES = [
   { id: 'interference', label: 'Moiré' },
 ];
 
-const CHORD_MODES = [
-  [5, 3],
-  [4, 3],
-  [6, 3],
-  [6, 4],
-  [5, 2],
-  [7, 4],
-  [6, 5],
-];
-
 const BEAT_MODES = [
   [3, 2],
   [5, 3],
@@ -33,18 +22,6 @@ const BEAT_MODES = [
   [6, 4],
   [5, 4],
   [7, 3],
-];
-
-// 8 pads tocables con click o teclado (A S D F G H J K)
-const PADS = [
-  { key: 'a', keyLabel: 'A', name: 'Bombo', sub: 'Graves', kind: 'kick', mode: [3, 2] },
-  { key: 's', keyLabel: 'S', name: 'Acorde', sub: 'Armonía', kind: 'chord', mode: [5, 3] },
-  { key: 'd', keyLabel: 'D', name: 'G3', sub: 'Sol', kind: 'note', midi: 55, mode: [4, 3] },
-  { key: 'f', keyLabel: 'F', name: 'A3', sub: 'La', kind: 'note', midi: 57, mode: [5, 2] },
-  { key: 'g', keyLabel: 'G', name: 'B3', sub: 'Si', kind: 'note', midi: 59, mode: [6, 3] },
-  { key: 'h', keyLabel: 'H', name: 'D4', sub: 'Re', kind: 'note', midi: 62, mode: [6, 4] },
-  { key: 'j', keyLabel: 'J', name: 'E4', sub: 'Mi', kind: 'note', midi: 64, mode: [7, 3] },
-  { key: 'k', keyLabel: 'K', name: 'F#4', sub: 'Fa#', kind: 'note', midi: 66, mode: [7, 4] },
 ];
 
 const BEAT_PRESETS = {
@@ -111,12 +88,7 @@ export default function AudioLabView({
   const [animMode, setAnimMode] = useState('chladni');
   const [cineMode, setCineMode] = useState(false);
   const [dockOpen, setDockOpen] = useState(true);
-  const [tab, setTab] = useState('play'); // 'play' | 'beat' | 'source'
-  const [chordIdx, setChordIdx] = useState(0);
-  const chordIdxRef = useRef(0);
-  chordIdxRef.current = chordIdx;
-
-  const [activePad, setActivePad] = useState(null);
+  const [tab, setTab] = useState('beat'); // 'beat' | 'source'
   const [dragOver, setDragOver] = useState(false);
 
   // Beat Maker 3x16
@@ -164,16 +136,6 @@ export default function AudioLabView({
         reducedMotion: reduced,
         cameraMode: 'isometric',
         animMode: 'chladni',
-        onCoreClick: () => {
-          audioRig.wake();
-          audioRig.ensureSamples();
-          const nextIdx = (chordIdxRef.current + 1) % HERO_CHORDS.length;
-          chordIdxRef.current = nextIdx;
-          setChordIdx(nextIdx);
-          audioRig.strumChord(nextIdx);
-          const mode = CHORD_MODES[nextIdx % CHORD_MODES.length];
-          scene.setChladniMode(mode[0], mode[1]);
-        },
       });
 
       scene.setTelemetryGetter(() => audioRig.getTelemetry());
@@ -264,35 +226,6 @@ export default function AudioLabView({
     });
   }, []);
 
-  const handleSelectChord = useCallback((idx) => {
-    setChordIdx(idx);
-    audioRig.wake();
-    audioRig.ensureSamples();
-    audioRig.strumChord(idx);
-    const mode = CHORD_MODES[idx % CHORD_MODES.length];
-    sceneRef.current?.triggerPulse(0.95, mode, [0, 0]);
-  }, []);
-
-  const triggerPad = useCallback((pad) => {
-    audioRig.wake();
-    audioRig.ensureSamples();
-
-    if (pad.kind === 'kick') {
-      audioRig.playKick(0.9, false);
-      sceneRef.current?.triggerPulse(1.0, pad.mode, [0, 0]);
-    } else if (pad.kind === 'chord') {
-      const idx = chordIdxRef.current;
-      audioRig.strumChord(idx);
-      sceneRef.current?.triggerPulse(0.92, CHORD_MODES[idx % CHORD_MODES.length], [0, 0]);
-    } else {
-      audioRig.note(pad.midi, 0.85, 0.88);
-      sceneRef.current?.triggerPulse(0.75, pad.mode, [0, 0]);
-    }
-
-    setActivePad(pad.key);
-    setTimeout(() => setActivePad((prev) => (prev === pad.key ? null : prev)), 170);
-  }, []);
-
   const handleFile = useCallback(
     async (file) => {
       if (!file) return;
@@ -316,7 +249,7 @@ export default function AudioLabView({
     }
   }, [onToast]);
 
-  // Atajos de teclado: Esc (volver), C (Modo Cine), 1-4 (4 Vistas), A-K (Pads)
+  // Atajos de teclado: Esc (volver), C (Modo Cine), 1-4 (4 Vistas)
   useEffect(() => {
     const onKeyDown = (e) => {
       const tag = e.target?.tagName;
@@ -335,17 +268,11 @@ export default function AudioLabView({
       if (k === '1' || k === '2' || k === '3' || k === '4') {
         const idx = Number(k) - 1;
         if (CAM_OPTS[idx]) handleSelectCamera(CAM_OPTS[idx].id);
-        return;
-      }
-      const pad = PADS.find((p) => p.key === k);
-      if (pad) {
-        e.preventDefault();
-        triggerPad(pad);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [cineMode, handleSelectCamera, onBackToStudio, toggleCine, triggerPad]);
+  }, [cineMode, handleSelectCamera, onBackToStudio, toggleCine]);
 
   const toggleCell = (row, col) => {
     setBeatGrid((prev) => {
@@ -362,8 +289,6 @@ export default function AudioLabView({
     setBeatBpm(preset.bpm);
     if (!beatPlaying) setBeatPlaying(true);
   };
-
-  const activeChord = HERO_CHORDS[chordIdx % HERO_CHORDS.length];
 
   return (
     <section
@@ -473,28 +398,66 @@ export default function AudioLabView({
           </div>
         </header>
       ) : (
-        <div className="pointer-events-auto absolute right-4 top-4 z-30 flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-full border border-white/12 bg-[#0b0d13]/75 p-1 backdrop-blur-md">
-            {CAM_OPTS.map((cam) => (
+        <div className="pointer-events-none absolute inset-x-4 top-4 z-30 flex justify-center">
+          <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/12 bg-[#090b10]/76 px-2.5 py-1.5 shadow-2xl backdrop-blur-xl sm:rounded-full">
+            {/* Modelos en Modo Cine */}
+            <div className="flex flex-wrap items-center gap-1">
+              {ANIM_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => handleSelectAnimMode(m.id)}
+                  className={`rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] transition ${
+                    animMode === m.id ? 'bg-[var(--acc)] text-black font-bold' : 'text-white/65 hover:text-white'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            <span className="hidden h-3.5 w-px bg-white/12 sm:block" />
+
+            {/* 4 Vistas integradas en el mismo panel */}
+            <div className="flex flex-wrap items-center gap-1">
+              {CAM_OPTS.map((cam) => (
+                <button
+                  key={cam.id}
+                  type="button"
+                  onClick={() => handleSelectCamera(cam.id)}
+                  className={`rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] transition ${
+                    cameraMode === cam.id ? 'bg-[#ecebe6] text-black font-bold' : 'text-white/60 hover:text-white'
+                  }`}
+                >
+                  {cam.code} · {cam.label}
+                </button>
+              ))}
+            </div>
+
+            <span className="hidden h-3.5 w-px bg-white/12 sm:block" />
+
+            {/* Color + Salir Cine */}
+            <div className="flex items-center gap-1.5">
+              {onCycleAccent && (
+                <button
+                  type="button"
+                  onClick={onCycleAccent}
+                  title="Cambiar color"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/5 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-white/80 transition hover:border-[var(--acc)] hover:text-white"
+                >
+                  <span className="h-2 w-2 rounded-full" style={{ background: 'var(--acc)' }} />
+                  <span>Color</span>
+                </button>
+              )}
               <button
-                key={cam.id}
                 type="button"
-                onClick={() => handleSelectCamera(cam.id)}
-                className={`rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] transition ${
-                  cameraMode === cam.id ? 'bg-[var(--acc)] text-black font-bold' : 'text-white/60 hover:text-white'
-                }`}
+                onClick={toggleCine}
+                className="rounded-full border border-white/18 bg-white/10 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-white transition hover:border-white/45"
               >
-                {cam.code} · {cam.label}
+                Salir (C)
               </button>
-            ))}
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={toggleCine}
-            className="rounded-full border border-white/20 bg-[#0b0d13]/85 px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white backdrop-blur-md transition hover:border-white/45"
-          >
-            Salir Cine (C)
-          </button>
         </div>
       )}
 
@@ -510,7 +473,6 @@ export default function AudioLabView({
             >
               <div className="flex flex-wrap items-center gap-1.5">
                 {[
-                  { id: 'play', label: 'Pads & Acordes' },
                   { id: 'beat', label: 'Beat Maker' },
                   { id: 'source', label: 'Pista & Mic' },
                 ].map((t) => (
@@ -562,84 +524,7 @@ export default function AudioLabView({
               </div>
             </div>
 
-            {/* TAB 1: PADS & ACORDES */}
-            {dockOpen && tab === 'play' && (
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-white/60">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="mr-1 text-white/50">Acorde:</span>
-                    {HERO_CHORDS.map((ch, idx) => (
-                      <button
-                        key={ch.name}
-                        type="button"
-                        onClick={() => handleSelectChord(idx)}
-                        className={`rounded-full px-2.5 py-0.5 transition ${
-                          chordIdx === idx
-                            ? 'bg-[var(--acc)] text-black font-bold'
-                            : 'bg-white/5 text-white/70 hover:bg-white/12 hover:text-white'
-                        }`}
-                      >
-                        {ch.name}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => audioRig.setMode('guitar')}
-                      className={`rounded-full px-2.5 py-0.5 transition ${
-                        rigState.mode === 'guitar'
-                          ? 'bg-white/18 text-white'
-                          : 'bg-white/5 text-white/55 hover:text-white'
-                      }`}
-                    >
-                      Eléctrica
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => audioRig.setMode('acoustic')}
-                      className={`rounded-full px-2.5 py-0.5 transition ${
-                        rigState.mode === 'acoustic'
-                          ? 'bg-white/18 text-white'
-                          : 'bg-white/5 text-white/55 hover:text-white'
-                      }`}
-                    >
-                      Acústica
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-                  {PADS.map((pad) => {
-                    const lit = activePad === pad.key;
-                    const displayTitle = pad.kind === 'chord' ? activeChord.name : pad.name;
-                    return (
-                      <button
-                        key={pad.key}
-                        type="button"
-                        onClick={() => triggerPad(pad)}
-                        className={`group flex flex-col items-start justify-between rounded-xl border p-2.5 text-left transition-all ${
-                          lit
-                            ? 'scale-[0.97] border-[var(--acc)] bg-[var(--acc)]/20 shadow-lg'
-                            : 'border-white/10 bg-white/[0.03] hover:border-white/30 hover:bg-white/[0.07]'
-                        }`}
-                      >
-                        <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white/80">
-                          {pad.keyLabel}
-                        </span>
-                        <div className="mt-1.5">
-                          <div className="text-xs font-semibold text-white">{displayTitle}</div>
-                          <div className="font-mono text-[10px] text-white/50">{pad.sub}</div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* TAB 2: BEAT MAKER 3x16 */}
+            {/* TAB 1: BEAT MAKER 3x16 */}
             {dockOpen && tab === 'beat' && (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
