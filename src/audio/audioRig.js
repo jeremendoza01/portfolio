@@ -1,16 +1,43 @@
-// Motor de audio Web Audio API:
-// - Síntesis física Karplus-Strong (guitarra con overdrive) y sintetizador analógico
-// - Secuenciador / Drone generativo Sci-Fi (Cyber Pulse + Arpegiador armónico)
-// - Reproductor de riffs en tiempo real conectado a eventos de cuerdas 3D
-// - Entrada de micrófono en vivo (sin acople) y carga de archivos de audio locales
-// - Telemetría FFT en tiempo real (graves, medios, agudos, RMS, frecuencia pico y nota musical)
+// Motor de audio Web Audio API — Samples reales grabados (Acústica, Eléctrica, Chimuelo)
+// + Amplificador valvular / High-Gain 4x12", batería acústica, micrófono en vivo,
+// pistas locales MP3/WAV y telemetría FFT cero-GC.
 
 import { HERO_CHORDS } from '../data/portfolioData';
-import { RIFFS } from '../data/riffs';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-// Frecuencias base de referencia de las 6 cuerdas (0 = 1ra cuerda aguda 'e', 5 = 6ta cuerda grave 'E')
 const OPEN_STRING_FREQS = [329.63, 246.94, 196.0, 146.83, 110.0, 82.41];
+
+const CAT_PURR_URL = './assets/samples/cat/purr.wav';
+
+// Mapa de samples MP3 reales grabados en public/assets/samples/
+const SAMPLE_MANIFEST = {
+  acoustic: [
+    { midi: 40, url: './assets/samples/acoustic/E2.mp3' },
+    { midi: 45, url: './assets/samples/acoustic/A2.mp3' },
+    { midi: 50, url: './assets/samples/acoustic/D3.mp3' },
+    { midi: 57, url: './assets/samples/acoustic/A3.mp3' },
+    { midi: 64, url: './assets/samples/acoustic/E4.mp3' },
+    { midi: 71, url: './assets/samples/acoustic/B4.mp3' },
+  ],
+  electric: [
+    { midi: 40, url: './assets/samples/electric/E2.mp3' },
+    { midi: 45, url: './assets/samples/electric/A2.mp3' },
+    { midi: 48, url: './assets/samples/electric/C3.mp3' },
+    { midi: 54, url: './assets/samples/electric/Fs3.mp3' },
+    { midi: 57, url: './assets/samples/electric/A3.mp3' },
+    { midi: 60, url: './assets/samples/electric/C4.mp3' },
+    { midi: 66, url: './assets/samples/electric/Fs4.mp3' },
+    { midi: 69, url: './assets/samples/electric/A4.mp3' },
+  ],
+};
+
+function midiToFreq(midi) {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+function freqToMidi(freq) {
+  return 69 + 12 * Math.log2(Math.max(24, freq) / 440);
+}
 
 function freqToStringIndex(freq) {
   let bestIdx = 0;
@@ -35,28 +62,61 @@ function freqToNoteLabel(freq) {
   return `${name}${oct}`;
 }
 
+// Detecta el inicio real del sonido (omite el padding silencioso del códec MP3 para ataque instantáneo)
+function detectLeadingSilence(buffer) {
+  const ch = buffer.getChannelData(0);
+  const len = Math.min(ch.length, Math.floor(buffer.sampleRate * 0.25));
+  for (let i = 0; i < len; i++) {
+    if (Math.abs(ch[i]) > 0.008) {
+      return Math.max(0, (i - Math.floor(buffer.sampleRate * 0.003)) / buffer.sampleRate);
+    }
+  }
+  return 0;
+}
+
+// Respuesta al impulso de sala de estudio (reverb natural y cálida)
+function createReverbImpulse(ctx, seconds = 1.5, decay = 2.8) {
+  const sr = ctx.sampleRate;
+  const len = Math.floor(sr * seconds);
+  const buf = ctx.createBuffer(2, len, sr);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const env = Math.pow(1 - i / len, decay);
+      const n = (Math.random() * 2 - 1) * env;
+      lp = lp * 0.68 + n * 0.32;
+      d[i] = lp;
+    }
+  }
+  return buf;
+}
+
 class AudioRigEngine {
   constructor() {
     this.ctx = null;
-    this.master = null;
-    this.drive = null;
-    this.analyser = null; // Analizador maestro visual (incluye synth, guitarra, pista y mic sin feedback)
+    this.electricIn = null;
+    this.metalIn = null;
+    this.acousticIn = null;
+    this.drumIn = null;
+    this.sfx = null;
+    this.noiseBuffer = null;
+
+    this.analyser = null;
     this.timeData = null;
     this.freqData = null;
     this.bins48 = new Float32Array(48);
 
+    // Bancos de samples decodificados: { acoustic: [...], electric: [...] }
+    this.samples = { acoustic: [], electric: [] };
+    this.samplesPromise = null;
+    this.samplesReady = false;
+
+    this.catPurrBuffer = null;
+    this.catSamplesPromise = null;
+
     this.enabled = false;
-    this.mode = 'guitar'; // 'guitar' | 'synth'
-
-    // Estado de fuentes extendidas Sci-Fi HUD
-    this.droneActive = false;
-    this.droneNodes = null;
-    this.droneTimer = null;
-    this.droneStep = 0;
-    this.droneChordIdx = 0;
-
-    this.riffPlayingId = null;
-    this.riffTimer = null;
+    this.mode = 'guitar'; // 'guitar' (Eléctrica Strat) | 'acoustic' (Acústica Roja)
 
     this.micActive = false;
     this.micStream = null;
@@ -91,15 +151,12 @@ class AudioRigEngine {
     let activeSource = 'IDLE';
     if (this.micActive) activeSource = 'MIC LIVE';
     else if (this.trackPlaying) activeSource = 'AUDIO TRACK';
-    else if (this.droneActive) activeSource = 'CYBER SYNTH';
-    else if (this.riffPlayingId) activeSource = 'RIFF SEQ';
-    else if (this.enabled) activeSource = this.mode === 'guitar' ? 'KARPLUS-6' : 'ANALOG SYNTH';
+    else if (this.enabled) activeSource = this.mode === 'guitar' ? 'STRAT REAL' : 'ACÚSTICA REAL';
 
     return {
       enabled: this.enabled,
       mode: this.mode,
-      droneActive: this.droneActive,
-      riffPlayingId: this.riffPlayingId,
+      samplesReady: this.samplesReady,
       micActive: this.micActive,
       trackName: this.trackName,
       trackPlaying: this.trackPlaying,
@@ -135,12 +192,13 @@ class AudioRigEngine {
     this.chordListeners.forEach((fn) => fn({ chordName, chordIdx }));
   }
 
-  makeCurve(amount = 14) {
+  makeTubeCurve(amount = 3.5) {
     const n = 44100;
     const c = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const x = (i * 2) / n - 1;
-      c[i] = ((3 + amount) * x * 20 * (Math.PI / 180)) / (Math.PI + amount * Math.abs(x));
+      const asym = x + 0.09 * x * x;
+      c[i] = Math.tanh(asym * (1 + amount * 0.45)) / Math.tanh(1 + amount * 0.45);
     }
     return c;
   }
@@ -150,86 +208,343 @@ class AudioRigEngine {
     if (!AC) return false;
     if (!this.ctx) {
       this.ctx = new AC();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = 0.24;
 
-      this.drive = this.ctx.createWaveShaper();
-      this.drive.curve = this.makeCurve(14);
-      this.drive.oversample = '2x';
+      // Buffer de ruido reutilizable para redoblante, hi-hat y platos
+      const nLen = Math.floor(this.ctx.sampleRate * 1.2);
+      const nBuf = this.ctx.createBuffer(1, nLen, this.ctx.sampleRate);
+      const nd = nBuf.getChannelData(0);
+      for (let i = 0; i < nLen; i++) nd[i] = Math.random() * 2 - 1;
+      this.noiseBuffer = nBuf;
 
-      const cab = this.ctx.createBiquadFilter();
-      cab.type = 'lowpass';
-      cab.frequency.value = 4600;
-
+      // Compresor maestro
       const comp = this.ctx.createDynamicsCompressor();
-      const delay = this.ctx.createDelay(1);
-      delay.delayTime.value = 0.25;
-      const fb = this.ctx.createGain();
-      fb.gain.value = 0.22;
-      const wet = this.ctx.createGain();
-      wet.gain.value = 0.2;
+      comp.threshold.value = -14;
+      comp.knee.value = 18;
+      comp.ratio.value = 3.5;
+      comp.attack.value = 0.008;
+      comp.release.value = 0.18;
 
+      // Reverb de sala natural
+      const reverb = this.ctx.createConvolver();
+      reverb.buffer = createReverbImpulse(this.ctx, 1.55, 2.8);
+      const revSend = this.ctx.createGain();
+      revSend.gain.value = 0.19;
+      reverb.connect(revSend);
+      revSend.connect(comp);
+
+      // Delay analógico suave
+      const delay = this.ctx.createDelay(1);
+      delay.delayTime.value = 0.31;
+      const delayLp = this.ctx.createBiquadFilter();
+      delayLp.type = 'lowpass';
+      delayLp.frequency.value = 2400;
+      const fb = this.ctx.createGain();
+      fb.gain.value = 0.18;
+      const delayWet = this.ctx.createGain();
+      delayWet.gain.value = 0.12;
+      delay.connect(delayLp);
+      delayLp.connect(fb);
+      fb.connect(delay);
+      delayLp.connect(delayWet);
+      delayWet.connect(comp);
+
+      // --- BUS 1: GUITARRA ELÉCTRICA CLEAN/CRUNCH (Strat + ampli valvular cálido) ---
+      this.electricIn = this.ctx.createGain();
+      this.electricIn.gain.value = 0.72;
+
+      const elHp = this.ctx.createBiquadFilter();
+      elHp.type = 'highpass';
+      elHp.frequency.value = 75;
+
+      const elChime = this.ctx.createBiquadFilter();
+      elChime.type = 'peaking';
+      elChime.frequency.value = 2650;
+      elChime.Q.value = 1.2;
+      elChime.gain.value = 2.4;
+
+      const elDrive = this.ctx.createWaveShaper();
+      elDrive.curve = this.makeTubeCurve(2.4);
+      elDrive.oversample = '2x';
+
+      const elCab = this.ctx.createBiquadFilter();
+      elCab.type = 'lowpass';
+      elCab.frequency.value = 5400;
+      elCab.Q.value = 0.75;
+
+      this.electricIn.connect(elHp);
+      elHp.connect(elChime);
+      elChime.connect(elDrive);
+      elDrive.connect(elCab);
+      elCab.connect(comp);
+      elCab.connect(reverb);
+      elCab.connect(delay);
+
+      // --- BUS 2: HIGH-GAIN METAL STACK (Pre-EQ → Saturación Valvular → Scoop → Gabinete 4x12") ---
+      this.metalIn = this.ctx.createGain();
+      this.metalIn.gain.value = 1.05;
+
+      const mtHp = this.ctx.createBiquadFilter();
+      mtHp.type = 'highpass';
+      mtHp.frequency.value = 92;
+
+      const mtPre = this.ctx.createBiquadFilter();
+      mtPre.type = 'peaking';
+      mtPre.frequency.value = 1350;
+      mtPre.Q.value = 1.1;
+      mtPre.gain.value = 4.5;
+
+      const mtDrive = this.ctx.createWaveShaper();
+      mtDrive.curve = this.makeTubeCurve(18);
+      mtDrive.oversample = '4x';
+
+      const mtScoop = this.ctx.createBiquadFilter();
+      mtScoop.type = 'peaking';
+      mtScoop.frequency.value = 520;
+      mtScoop.Q.value = 1.3;
+      mtScoop.gain.value = -3.8;
+
+      const mtPunch = this.ctx.createBiquadFilter();
+      mtPunch.type = 'peaking';
+      mtPunch.frequency.value = 125;
+      mtPunch.Q.value = 1.0;
+      mtPunch.gain.value = 3.2;
+
+      const mtCab1 = this.ctx.createBiquadFilter();
+      mtCab1.type = 'lowpass';
+      mtCab1.frequency.value = 3700;
+      mtCab1.Q.value = 1.05;
+
+      const mtOut = this.ctx.createGain();
+      mtOut.gain.value = 0.42;
+
+      const mtRev = this.ctx.createGain();
+      mtRev.gain.value = 0.25;
+
+      this.metalIn.connect(mtHp);
+      mtHp.connect(mtPre);
+      mtPre.connect(mtDrive);
+      mtDrive.connect(mtScoop);
+      mtScoop.connect(mtPunch);
+      mtPunch.connect(mtCab1);
+      mtCab1.connect(mtOut);
+      mtOut.connect(comp);
+      mtOut.connect(mtRev);
+      mtRev.connect(reverb);
+
+      // --- BUS 3: GUITARRA ACÚSTICA REAL (0% distorsión, calidez de madera) ---
+      this.acousticIn = this.ctx.createGain();
+      this.acousticIn.gain.value = 0.76;
+
+      const acHp = this.ctx.createBiquadFilter();
+      acHp.type = 'highpass';
+      acHp.frequency.value = 65;
+
+      const acWarm = this.ctx.createBiquadFilter();
+      acWarm.type = 'peaking';
+      acWarm.frequency.value = 185;
+      acWarm.Q.value = 1.1;
+      acWarm.gain.value = 2.0;
+
+      const acAir = this.ctx.createBiquadFilter();
+      acAir.type = 'highshelf';
+      acAir.frequency.value = 4800;
+      acAir.gain.value = 1.4;
+
+      this.acousticIn.connect(acHp);
+      acHp.connect(acWarm);
+      acWarm.connect(acAir);
+      acAir.connect(comp);
+      acAir.connect(reverb);
+
+      // --- BUS 4: BATERÍA DE ESTUDIO ---
+      this.drumIn = this.ctx.createGain();
+      this.drumIn.gain.value = 0.62;
+      const drumRev = this.ctx.createGain();
+      drumRev.gain.value = 0.3;
+      this.drumIn.connect(comp);
+      this.drumIn.connect(drumRev);
+      drumRev.connect(reverb);
+
+      // --- BUS 6: SFX LIMPIO (Chimuelo, fanfarria) ---
+      this.sfx = this.ctx.createGain();
+      this.sfx.gain.value = 0.85;
+      this.sfx.connect(comp);
+      this.sfx.connect(reverb);
+
+      // Analizador FFT maestro
       this.analyser = this.ctx.createAnalyser();
       this.analyser.fftSize = 2048;
       this.analyser.smoothingTimeConstant = 0.8;
       this.timeData = new Uint8Array(this.analyser.fftSize);
       this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
 
-      this.master.connect(this.drive);
-      this.drive.connect(cab);
-      cab.connect(comp);
-      cab.connect(delay);
-      delay.connect(fb);
-      fb.connect(delay);
-      delay.connect(wet);
-      wet.connect(comp);
-
-      // comp alimenta tanto la salida de parlantes como el analizador visual
       comp.connect(this.analyser);
       comp.connect(this.ctx.destination);
     }
+
     if (this.ctx.state === 'suspended') this.ctx.resume();
+    this.preloadSamples();
+    this.preloadCatSamples();
     return true;
   }
 
-  midiToFreq(midi) {
-    return 440 * Math.pow(2, (midi - 69) / 12);
+  preloadCatSamples() {
+    if (this.catSamplesPromise || !this.ctx) return this.catSamplesPromise;
+    const ctx = this.ctx;
+    this.catSamplesPromise = fetch(CAT_PURR_URL)
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(res.status)))
+      .then((arr) => ctx.decodeAudioData(arr))
+      .then((buf) => {
+        if (buf) this.catPurrBuffer = buf;
+        return this.catPurrBuffer;
+      })
+      .catch(() => null);
+    return this.catSamplesPromise;
   }
 
-  pluck(freq, dur = 1.6, vel = 0.85, meta = null) {
-    if (!this.ensure()) return;
+  async ensureCatSamples() {
+    if (!this.ensure()) return false;
+    if (this.catPurrBuffer) return true;
+    await this.preloadCatSamples();
+    return Boolean(this.catPurrBuffer);
+  }
+
+  // Carga lazy y decodificación de los 19 samples MP3 reales en paralelo
+  preloadSamples() {
+    if (this.samplesPromise || !this.ctx) return this.samplesPromise;
+    const ctx = this.ctx;
+    const jobs = [];
+    Object.entries(SAMPLE_MANIFEST).forEach(([bank, entries]) => {
+      entries.forEach((entry) => {
+        const job = fetch(entry.url)
+          .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(res.status)))
+          .then((arr) => ctx.decodeAudioData(arr))
+          .then((buffer) => {
+            this.samples[bank].push({
+              midi: entry.midi,
+              freq: midiToFreq(entry.midi),
+              buffer,
+              offset: detectLeadingSilence(buffer),
+            });
+          })
+          .catch(() => {});
+        jobs.push(job);
+      });
+    });
+
+    this.samplesPromise = Promise.all(jobs).then(() => {
+      Object.values(this.samples).forEach((arr) => arr.sort((a, b) => a.midi - b.midi));
+      this.samplesReady = this.samples.electric.length > 0 || this.samples.acoustic.length > 0;
+      this.emit();
+      return this.samplesReady;
+    });
+    return this.samplesPromise;
+  }
+
+  async ensureSamples() {
+    if (!this.ensure()) return false;
+    if (this.samplesReady) return true;
+    await this.preloadSamples();
+    return this.samplesReady;
+  }
+
+  pickSample(bank, targetFreq) {
+    const list = this.samples[bank];
+    if (!list || !list.length) return null;
+    const targetMidi = freqToMidi(targetFreq);
+    let best = list[0];
+    let bestDiff = Math.abs(targetMidi - best.midi);
+    for (let i = 1; i < list.length; i++) {
+      const diff = Math.abs(targetMidi - list[i].midi);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = list[i];
+      }
+    }
+    return best;
+  }
+
+  midiToFreq(midi) {
+    return midiToFreq(midi);
+  }
+
+  // Fallback físico suave solo si el usuario toca en los primeros ~150ms mientras decodifican los MP3
+  renderFallbackPluck(freq, dur, vel, acoustic) {
     const sr = this.ctx.sampleRate;
-    const len = Math.floor(sr * dur);
+    const clampedFreq = Math.max(55, Math.min(1800, freq));
+    const len = Math.floor(sr * Math.max(0.45, Math.min(dur, 1.8)));
     const buf = this.ctx.createBuffer(1, len, sr);
     const out = buf.getChannelData(0);
-    const N = Math.max(2, Math.round(sr / freq));
+    const N = Math.max(2, Math.round(sr / clampedFreq));
     const ring = new Float32Array(N);
-
     let prev = 0;
     for (let i = 0; i < N; i++) {
-      const w = Math.random() * 2 - 1;
-      ring[i] = prev = prev * 0.32 + w * 0.68;
+      prev = prev * 0.5 + (Math.random() * 2 - 1) * 0.5;
+      ring[i] = prev;
     }
-
-    const damp = 0.996;
+    const damp = acoustic ? 0.994 : 0.996;
     let idx = 0;
     for (let i = 0; i < len; i++) {
       const nxt = (idx + 1) % N;
-      const val = (ring[idx] + ring[nxt]) * 0.5 * damp;
-      ring[idx] = val;
-      out[i] = val * vel;
+      const v = (ring[idx] + ring[nxt]) * 0.5 * damp;
+      ring[idx] = v;
+      out[i] = v * vel * 0.45;
       idx = nxt;
     }
+    return buf;
+  }
+
+  // Dispara una nota real grabada de guitarra (Eléctrica Strat, Acústica Roja o High-Gain Metal)
+  pluck(freq, dur = 1.9, vel = 0.85, meta = null) {
+    if (!this.ensure()) return;
+    const acoustic = meta?.acoustic ?? this.mode === 'acoustic';
+    const highGain = Boolean(meta?.highGain);
+    const palmMute = Boolean(meta?.palmMute);
+    const bank = acoustic ? 'acoustic' : 'electric';
+    const sample = this.pickSample(bank, freq);
+
+    const t = this.ctx.currentTime + (meta?.delaySec || 0);
+    const effDur = palmMute ? Math.min(dur, 0.22) : Math.max(0.18, dur);
 
     const src = this.ctx.createBufferSource();
-    src.buffer = buf;
+    let offset = 0;
+    if (sample) {
+      src.buffer = sample.buffer;
+      offset = sample.offset;
+      const rate = Math.max(0.45, Math.min(2.2, freq / sample.freq));
+      src.playbackRate.setValueAtTime(rate, t);
+    } else {
+      src.buffer = this.renderFallbackPluck(freq, effDur, vel, acoustic);
+    }
+
     const g = this.ctx.createGain();
-    const t = this.ctx.currentTime;
-    g.gain.setValueAtTime(1, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(g);
-    g.connect(this.master);
-    src.start(t);
+    const peakGain = Math.max(0.05, Math.min(1.4, vel));
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peakGain, t + 0.005);
+
+    if (palmMute) {
+      g.gain.exponentialRampToValueAtTime(peakGain * 0.18, t + effDur * 0.65);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + effDur);
+    } else {
+      const holdUntil = t + Math.max(0.08, effDur * 0.68);
+      g.gain.setValueAtTime(peakGain, holdUntil);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + effDur);
+    }
+
+    let node = src;
+    if (palmMute) {
+      const pmLp = this.ctx.createBiquadFilter();
+      pmLp.type = 'lowpass';
+      pmLp.frequency.setValueAtTime(980, t);
+      node.connect(pmLp);
+      node = pmLp;
+    }
+
+    node.connect(g);
+    const bus = acoustic ? this.acousticIn : highGain ? this.metalIn : this.electricIn;
+    g.connect(bus);
+
+    src.start(t, offset, effDur + 0.06);
 
     if (!meta?.silentVisual) {
       const stringIdx = meta?.stringIdx ?? freqToStringIndex(freq);
@@ -242,266 +557,227 @@ class AudioRigEngine {
     }
   }
 
-  synthNote(midi, dur = 0.45, vel = 0.9, meta = null) {
-    if (!this.ensure()) return;
-    const f = typeof midi === 'number' && midi > 127 ? midi : this.midiToFreq(midi);
+  // --- Batería de estudio limpia y con pegada ---
+  playKick(vel = 0.85, tight = false) {
+    if (!this.ctx || !this.drumIn) return;
     const t = this.ctx.currentTime;
-    const o1 = this.ctx.createOscillator();
-    const o2 = this.ctx.createOscillator();
-    const g2 = this.ctx.createGain();
-    const filt = this.ctx.createBiquadFilter();
-    const env = this.ctx.createGain();
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(tight ? 145 : 122, t);
+    osc.frequency.exponentialRampToValueAtTime(tight ? 48 : 42, t + (tight ? 0.065 : 0.09));
+    g.gain.setValueAtTime(vel, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (tight ? 0.19 : 0.28));
+    osc.connect(g);
+    g.connect(this.drumIn);
+    osc.start(t);
+    osc.stop(t + 0.3);
 
-    o1.type = 'triangle';
-    o1.frequency.value = f;
-    o2.type = 'sawtooth';
-    o2.frequency.value = f;
-    o2.detune.value = 7;
-    g2.gain.value = 0.24;
+    // Click de maza en metal/rock
+    if (tight) {
+      const click = this.ctx.createBufferSource();
+      click.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 3400;
+      bp.Q.value = 2.0;
+      const cg = this.ctx.createGain();
+      cg.gain.setValueAtTime(vel * 0.25, t);
+      cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.014);
+      click.connect(bp);
+      bp.connect(cg);
+      cg.connect(this.drumIn);
+      click.start(t);
+      click.stop(t + 0.02);
+    }
+  }
 
-    filt.type = 'lowpass';
-    filt.Q.value = 3.6;
-    filt.frequency.setValueAtTime(4200, t);
-    filt.frequency.exponentialRampToValueAtTime(680, t + dur + 0.3);
+  playSnare(vel = 0.65, brush = false) {
+    if (!this.ctx || !this.drumIn || !this.noiseBuffer) return;
+    const t = this.ctx.currentTime;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
 
-    env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(0.85 * vel, t + 0.014);
-    env.gain.exponentialRampToValueAtTime(0.4 * vel, t + 0.16);
-    env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.42);
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = brush ? 'bandpass' : 'highpass';
+    hp.frequency.value = brush ? 2600 : 1200;
+    hp.Q.value = brush ? 1.0 : 0.7;
 
-    o1.connect(filt);
-    o2.connect(g2);
-    g2.connect(filt);
-    filt.connect(env);
-    env.connect(this.master);
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(vel * (brush ? 0.42 : 0.65), t);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + (brush ? 0.14 : 0.19));
 
-    o1.start(t);
-    o2.start(t);
-    o1.stop(t + dur + 0.46);
-    o2.stop(t + dur + 0.46);
+    noise.connect(hp);
+    hp.connect(ng);
+    ng.connect(this.drumIn);
+    noise.start(t);
+    noise.stop(t + 0.22);
 
-    if (!meta?.silentVisual) {
-      const stringIdx = meta?.stringIdx ?? freqToStringIndex(f);
-      this.emitString({
-        stringIdx,
-        freq: f,
-        velocity: vel,
-        xRatio: meta?.xRatio ?? 0.35 + Math.random() * 0.3,
+    if (!brush) {
+      const body = this.ctx.createOscillator();
+      body.type = 'triangle';
+      body.frequency.setValueAtTime(195, t);
+      body.frequency.exponentialRampToValueAtTime(125, t + 0.06);
+      const bg = this.ctx.createGain();
+      bg.gain.setValueAtTime(vel * 0.45, t);
+      bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+      body.connect(bg);
+      bg.connect(this.drumIn);
+      body.start(t);
+      body.stop(t + 0.13);
+    }
+  }
+
+  playHiHat(vel = 0.26, open = false) {
+    if (!this.ctx || !this.drumIn || !this.noiseBuffer) return;
+    const t = this.ctx.currentTime;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = open ? 5600 : 7400;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vel, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (open ? 0.26 : 0.048));
+    noise.connect(hp);
+    hp.connect(g);
+    g.connect(this.drumIn);
+    noise.start(t);
+    noise.stop(t + (open ? 0.28 : 0.06));
+  }
+
+  playCrash(vel = 0.28) {
+    if (!this.ctx || !this.drumIn || !this.noiseBuffer) return;
+    const t = this.ctx.currentTime;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'highpass';
+    bp.frequency.value = 4600;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vel, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    noise.connect(bp);
+    bp.connect(g);
+    g.connect(this.drumIn);
+    noise.start(t);
+    noise.stop(t + 0.95);
+  }
+
+  // Rasgueo de acorde de guitarra (array de notas MIDI)
+  strumMidis(midis, { acoustic = false, highGain = false, palmMute = false, dur = 1.4, vel = 0.7, spreadSec = 0.018 } = {}) {
+    const perVel = midis.length > 1 ? vel / Math.pow(midis.length, 0.38) : vel;
+    midis.forEach((m, i) => {
+      this.pluck(midiToFreq(m), dur, perVel, {
+        acoustic,
+        highGain,
+        palmMute,
+        delaySec: i * spreadSec,
+        silentVisual: i > 0,
       });
-    }
-  }
-
-  // Dispara una cuerda por frecuencia respetando el modo actual ('guitar' | 'synth')
-  triggerFreq(freq, dur = 1.6, vel = 0.85, meta = null) {
-    if (this.mode === 'guitar') {
-      this.pluck(freq, dur, vel, meta);
-    } else {
-      const midi = 69 + 12 * Math.log2(freq / 440);
-      this.synthNote(midi, Math.min(0.85, dur * 0.55), vel, meta);
-    }
-  }
-
-  // Soporta una nota MIDI o un array de notas (acordes / cuartas / power chords)
-  note(midiOrList, dur = 0.55, vel = 0.88) {
-    const list = Array.isArray(midiOrList) ? midiOrList : [midiOrList];
-    const perVel = list.length > 1 ? vel / Math.sqrt(list.length) : vel;
-    list.forEach((m, idx) => {
-      if (!m) return;
-      const strumDelay = list.length > 1 ? idx * 14 : 0;
-      const fire = () => {
-        if (this.mode === 'guitar') {
-          this.pluck(this.midiToFreq(m), Math.max(0.9, dur * 2.1), perVel);
-        } else {
-          this.synthNote(m, dur, perVel);
-        }
-      };
-      if (strumDelay) setTimeout(fire, strumDelay);
-      else fire();
     });
   }
 
-  // --- Secuenciador / Drone Generativo Sci-Fi (Cyber Pulse) ---
-  startDrone() {
-    if (this.droneActive) return;
-    if (this.riffPlayingId) this.stopHeroRiff();
-    if (this.trackPlaying) this.pauseTrack();
-    if (!this.enabled) this.enabled = true;
-    if (!this.ensure()) return;
+  // Alias de compatibilidad
+  synthNote(midi, dur = 1.4, vel = 0.85, meta = null) {
+    const f = typeof midi === 'number' && midi > 127 ? midi : midiToFreq(midi);
+    this.pluck(f, Math.max(1.1, dur * 1.9), vel, { ...meta, acoustic: true });
+  }
 
-    const t = this.ctx.currentTime;
-    const chord = HERO_CHORDS[this.droneChordIdx] || HERO_CHORDS[0];
-    const rootFreq = chord.freqs[0];
+  // Rasgueo de acorde usando el modo actual (Eléctrica Strat o Acústica Roja)
+  strumChord(chordIndex = null, { acoustic = null } = {}) {
+    if (!this.wake()) return 'Em9';
+    const idx = chordIndex ?? Math.floor(Math.random() * HERO_CHORDS.length);
+    const chord = HERO_CHORDS[idx % HERO_CHORDS.length];
+    const useAcoustic = acoustic ?? this.mode === 'acoustic';
+    const fire = () => {
+      chord.freqs.forEach((f, i) => {
+        this.pluck(f, 2.3, 0.64, {
+          acoustic: useAcoustic,
+          stringIdx: 5 - i,
+          xRatio: 0.25 + i * 0.04,
+          delaySec: i * 0.025,
+        });
+      });
+    };
+    if (this.samplesReady) fire();
+    else this.ensureSamples().then(fire);
+    return chord.name;
+  }
 
-    // Pad / Sub-drone cálido espacial con filtro LFO respirando
-    const droneGain = this.ctx.createGain();
-    droneGain.gain.setValueAtTime(0.0001, t);
-    droneGain.gain.linearRampToValueAtTime(0.32, t + 1.1);
+  // Rasgueo de guitarra acústica real (al clickear la acústica roja colgada en el Estudio 3D)
+  strumAcousticChord(chordIndex = null) {
+    if (!this.wake()) return 'Em9';
+    const idx = chordIndex ?? Math.floor(Math.random() * HERO_CHORDS.length);
+    const chord = HERO_CHORDS[idx % HERO_CHORDS.length];
+    const fire = () => {
+      chord.freqs.forEach((f, i) => {
+        this.pluck(f, 2.5, 0.66, {
+          acoustic: true,
+          stringIdx: 5 - i,
+          xRatio: 0.25 + i * 0.04,
+          delaySec: i * 0.028,
+        });
+      });
+    };
+    if (this.samplesReady) fire();
+    else this.ensureSamples().then(fire);
+    return chord.name;
+  }
 
-    const droneFilter = this.ctx.createBiquadFilter();
-    droneFilter.type = 'lowpass';
-    droneFilter.frequency.setValueAtTime(240, t);
-    droneFilter.Q.value = 3.2;
-
-    const lfo = this.ctx.createOscillator();
-    const lfoGain = this.ctx.createGain();
-    lfo.type = 'sine';
-    lfo.frequency.value = 0.16;
-    lfoGain.gain.value = 145;
-    lfo.connect(lfoGain);
-    lfoGain.connect(droneFilter.frequency);
-
-    const subOsc = this.ctx.createOscillator();
-    subOsc.type = 'sine';
-    subOsc.frequency.setValueAtTime(rootFreq * 0.5, t);
-
-    const padOsc1 = this.ctx.createOscillator();
-    padOsc1.type = 'sawtooth';
-    padOsc1.frequency.setValueAtTime(rootFreq, t);
-    padOsc1.detune.value = -9;
-
-    const padOsc2 = this.ctx.createOscillator();
-    padOsc2.type = 'sawtooth';
-    padOsc2.frequency.setValueAtTime(chord.freqs[2], t); // quinta / tercera espacial
-    padOsc2.detune.value = 9;
-
-    const subMix = this.ctx.createGain();
-    subMix.gain.value = 0.55;
-    const padMix = this.ctx.createGain();
-    padMix.gain.value = 0.24;
-
-    subOsc.connect(subMix);
-    subMix.connect(droneFilter);
-    padOsc1.connect(padMix);
-    padOsc2.connect(padMix);
-    padMix.connect(droneFilter);
-
-    droneFilter.connect(droneGain);
-    droneGain.connect(this.master);
-
-    subOsc.start(t);
-    padOsc1.start(t);
-    padOsc2.start(t);
-    lfo.start(t);
-
-    this.droneNodes = { subOsc, padOsc1, padOsc2, lfo, droneGain, droneFilter };
-    this.droneActive = true;
-    this.droneStep = 0;
-    this.emit();
-
-    // Patrón arpegiador sci-fi 116 BPM (corcheas espaciales sobre las 6 cuerdas)
-    const arpPattern = [5, 3, 2, 1, 0, 1, 2, 4, 5, 2, 1, 0, 2, 3, 1, 2];
-    const stepMs = (60000 / 116) * 0.5;
-
-    const tick = () => {
-      if (!this.droneActive || !this.ctx) return;
-      // Cambiar acorde cada 16 pasos (2 compases)
-      if (this.droneStep > 0 && this.droneStep % 16 === 0) {
-        this.droneChordIdx = (this.droneChordIdx + 1) % HERO_CHORDS.length;
-        const nextChord = HERO_CHORDS[this.droneChordIdx];
-        const now = this.ctx.currentTime;
-        this.droneNodes.subOsc.frequency.exponentialRampToValueAtTime(nextChord.freqs[0] * 0.5, now + 0.18);
-        this.droneNodes.padOsc1.frequency.exponentialRampToValueAtTime(nextChord.freqs[0], now + 0.18);
-        this.droneNodes.padOsc2.frequency.exponentialRampToValueAtTime(nextChord.freqs[2], now + 0.18);
-        this.emitChord(nextChord.name, this.droneChordIdx);
-      }
-
-      const activeChord = HERO_CHORDS[this.droneChordIdx] || HERO_CHORDS[0];
-      const strIdx = arpPattern[this.droneStep % arpPattern.length];
-      // strIdx: 5 = grave (freqs[0]), 0 = aguda (freqs[5])
-      const freq = activeChord.freqs[5 - strIdx];
-      const accentBeat = this.droneStep % 4 === 0;
-      const vel = accentBeat ? 0.62 : 0.42;
-      const xPos = 0.22 + ((this.droneStep * 0.13) % 0.56);
-
-      if (this.mode === 'synth') {
-        const midi = 69 + 12 * Math.log2(freq / 440);
-        this.synthNote(midi, 0.24, vel, { stringIdx: strIdx, xRatio: xPos });
+  // Mini firma musical al clickear un póster de Rock Argentino
+  playBandSignature(label = '') {
+    if (!this.wake()) return;
+    const low = label.toLowerCase();
+    const fire = () => {
+      if (low.includes('renga')) {
+        // Power chord potente E5 → G5 → A5
+        this.strumMidis([40, 47, 52], { highGain: true, dur: 0.45, vel: 0.82 });
+        setTimeout(() => this.strumMidis([43, 50, 55], { highGain: true, dur: 0.45, vel: 0.8 }), 210);
+        setTimeout(() => this.strumMidis([45, 52, 57], { highGain: true, dur: 1.35, vel: 0.85 }), 420);
+      } else if (low.includes('pappo')) {
+        // Riff blues-rock clásico de Pappo's Blues (A2 → C3 → D3 → Eb3 → D3 → C3 + A5)
+        [45, 48, 50, 51, 50, 48].forEach((m, i) => {
+          this.pluck(midiToFreq(m), 0.36, 0.82, { highGain: true, delaySec: i * 0.135 });
+        });
+        setTimeout(() => this.strumMidis([45, 52, 57], { highGain: true, dur: 1.3, vel: 0.86 }), 840);
+      } else if (low.includes('indio') || low.includes('patricio')) {
+        // Riff oscuro estilo Oktubre (Am → G → F → E)
+        [57, 60, 64, 62, 60, 59].forEach((m, i) => {
+          this.pluck(midiToFreq(m), 0.75, 0.78, { acoustic: false, delaySec: i * 0.14 });
+        });
+      } else if (low.includes('charly')) {
+        // Acorde abierto con novena brillante
+        this.strumMidis([48, 55, 60, 62, 64], { acoustic: false, dur: 2.0, vel: 0.78, spreadSec: 0.03 });
       } else {
-        this.pluck(freq, 1.35, vel, { stringIdx: strIdx, xRatio: xPos });
+        // Divididos · groove rockero funky-pesado
+        this.strumMidis([40, 47, 52], { highGain: true, dur: 0.3, vel: 0.82, palmMute: true });
+        setTimeout(() => this.strumMidis([43, 50, 55], { acoustic: false, dur: 1.1, vel: 0.82 }), 160);
       }
-
-      this.droneStep++;
-      this.droneTimer = setTimeout(tick, stepMs);
     };
-
-    this.emitChord(chord.name, this.droneChordIdx);
-    tick();
+    if (this.samplesReady) fire();
+    else this.ensureSamples().then(fire);
   }
 
-  stopDrone() {
-    if (!this.droneActive) return;
-    clearTimeout(this.droneTimer);
-    this.droneTimer = null;
-    this.droneActive = false;
-
-    if (this.droneNodes && this.ctx) {
-      const { subOsc, padOsc1, padOsc2, lfo, droneGain } = this.droneNodes;
-      const now = this.ctx.currentTime;
-      try {
-        droneGain.gain.cancelScheduledValues(now);
-        droneGain.gain.setValueAtTime(Math.max(0.0001, droneGain.gain.value), now);
-        droneGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
-        [subOsc, padOsc1, padOsc2, lfo].forEach((osc) => osc.stop(now + 0.4));
-      } catch {
-        // ignore already stopped nodes
-      }
-    }
-    this.droneNodes = null;
-    this.emit();
+  triggerFreq(freq, dur = 1.9, vel = 0.85, meta = null) {
+    this.pluck(freq, dur, vel, { ...meta, acoustic: meta?.acoustic ?? this.mode === 'acoustic' });
   }
 
-  toggleDrone() {
-    if (this.droneActive) this.stopDrone();
-    else this.startDrone();
-    return this.droneActive;
+  // Soporta nota MIDI o acorde (array de MIDI)
+  note(midiOrList, dur = 0.65, vel = 0.88) {
+    const list = Array.isArray(midiOrList) ? midiOrList : [midiOrList];
+    const perVel = list.length > 1 ? vel / Math.pow(list.length, 0.35) : vel;
+    const acoustic = this.mode === 'acoustic';
+    list.forEach((m, idx) => {
+      if (!m) return;
+      this.pluck(midiToFreq(m), Math.max(0.85, dur * 2.1), perVel, {
+        acoustic,
+        delaySec: list.length > 1 ? idx * 0.015 : 0,
+      });
+    });
   }
 
-  // --- Reproductor directo de Riffs desde el HUD 3D ---
-  playHeroRiff(riffId) {
-    const riff = RIFFS.find((r) => r.id === riffId) || RIFFS[0];
-    if (this.riffPlayingId === riff.id) {
-      this.stopHeroRiff();
-      return null;
-    }
-    this.stopHeroRiff();
-    if (this.droneActive) this.stopDrone();
-    if (this.trackPlaying) this.pauseTrack();
-    if (!this.enabled) this.enabled = true;
-    this.ensure();
-
-    this.riffPlayingId = riff.id;
-    this.emit();
-
-    let i = 0;
-    let nextTime = performance.now();
-
-    const step = () => {
-      if (!this.riffPlayingId || this.riffPlayingId !== riff.id) return;
-      if (i >= riff.steps.length) {
-        // Loop continuo cinemático mientras esté activo en el HUD
-        i = 0;
-      }
-      const [midiOrList, beats] = riff.steps[i++];
-      const stepMs = beats * (60000 / riff.bpm);
-      if (midiOrList) {
-        this.note(midiOrList, Math.max(0.22, (stepMs / 1000) * 0.95), 0.86);
-      }
-      nextTime += stepMs;
-      this.riffTimer = setTimeout(step, Math.max(12, nextTime - performance.now()));
-    };
-    step();
-    return riff;
-  }
-
-  stopHeroRiff() {
-    if (!this.riffPlayingId) return;
-    clearTimeout(this.riffTimer);
-    this.riffTimer = null;
-    this.riffPlayingId = null;
-    this.emit();
-  }
-
-  // --- Entrada de Micrófono en vivo (sin salida a parlantes para evitar acople) ---
+  // --- Micrófono en vivo ---
   async toggleMic() {
     if (this.micActive) {
       this.stopMic();
@@ -511,17 +787,11 @@ class AudioRigEngine {
       return { ok: false, error: 'Tu navegador no soporta acceso al micrófono' };
     }
     try {
-      if (this.droneActive) this.stopDrone();
-      if (this.riffPlayingId) this.stopHeroRiff();
       if (this.trackPlaying) this.pauseTrack();
       this.ensure();
 
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: true,
-        },
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
       });
       this.micStream = stream;
       this.micSource = this.ctx.createMediaStreamSource(stream);
@@ -539,19 +809,11 @@ class AudioRigEngine {
   }
 
   stopMic() {
-    if (this.micSource) {
-      try {
-        this.micSource.disconnect();
-      } catch {}
-    }
-    if (this.micGain) {
-      try {
-        this.micGain.disconnect();
-      } catch {}
-    }
-    if (this.micStream) {
-      this.micStream.getTracks().forEach((t) => t.stop());
-    }
+    try {
+      this.micSource?.disconnect();
+      this.micGain?.disconnect();
+    } catch {}
+    this.micStream?.getTracks().forEach((t) => t.stop());
     this.micSource = null;
     this.micGain = null;
     this.micStream = null;
@@ -559,11 +821,9 @@ class AudioRigEngine {
     this.emit();
   }
 
-  // --- Carga y reproducción de archivo de audio local (MP3 / WAV / OGG) ---
+  // --- Archivo de audio local (MP3 / WAV / OGG) ---
   async loadAudioFile(file) {
     if (!file) return false;
-    if (this.droneActive) this.stopDrone();
-    if (this.riffPlayingId) this.stopHeroRiff();
     if (this.micActive) this.stopMic();
     this.ensure();
 
@@ -610,9 +870,7 @@ class AudioRigEngine {
   }
 
   pauseTrack() {
-    if (this.trackEl && !this.trackEl.paused) {
-      this.trackEl.pause();
-    }
+    if (this.trackEl && !this.trackEl.paused) this.trackEl.pause();
     this.trackPlaying = false;
     this.emit();
   }
@@ -621,8 +879,6 @@ class AudioRigEngine {
     if (!this.trackEl || !this.trackUrl) return false;
     this.ensure();
     if (this.trackEl.paused) {
-      if (this.droneActive) this.stopDrone();
-      if (this.riffPlayingId) this.stopHeroRiff();
       if (this.micActive) this.stopMic();
       await this.trackEl.play();
       this.trackPlaying = true;
@@ -634,13 +890,72 @@ class AudioRigEngine {
     return this.trackPlaying;
   }
 
+  getTrackProgress() {
+    if (!this.trackEl) return { currentTime: 0, duration: 0 };
+    return {
+      currentTime: this.trackEl.currentTime || 0,
+      duration: Number.isFinite(this.trackEl.duration) ? this.trackEl.duration : 0,
+    };
+  }
+
+  seekTrack(ratio) {
+    if (!this.trackEl || !Number.isFinite(this.trackEl.duration) || this.trackEl.duration <= 0) return;
+    const clamped = Math.max(0, Math.min(1, ratio));
+    this.trackEl.currentTime = clamped * this.trackEl.duration;
+  }
+
+  stopBackgroundAudio() {
+    if (this.trackPlaying) this.pauseTrack();
+  }
+
+  // --- Sonidos reales de Chimuelo (WAV grabados) ---
+  wake() {
+    if (!this.enabled) this.setEnabled(true);
+    return this.ensure();
+  }
+
+  playCatBuffer(buf, { gainVal = 0.85, maxDur = 2.4, fadeIn = 0.015, fadeOut = 0.08, rate = 1 } = {}) {
+    if (!buf || !this.ctx || !this.sfx) return;
+    const t = this.ctx.currentTime;
+    const playDur = Math.min(maxDur, Math.max(0.18, buf.duration / rate));
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(gainVal, t + Math.min(fadeIn, playDur * 0.25));
+    gain.gain.setValueAtTime(gainVal, Math.max(t + fadeIn, t + playDur - fadeOut));
+    gain.gain.linearRampToValueAtTime(0.0001, t + playDur);
+
+    src.connect(gain);
+    gain.connect(this.sfx);
+    src.start(t);
+    src.stop(t + playDur + 0.04);
+  }
+
+  purr(dur = 2.2) {
+    if (!this.wake()) return;
+    const fire = () => {
+      const buf = this.catPurrBuffer;
+      if (!buf) return;
+      this.playCatBuffer(buf, {
+        gainVal: 0.95,
+        maxDur: dur,
+        fadeIn: 0.14,
+        fadeOut: 0.24,
+        rate: 1,
+      });
+    };
+    if (this.catPurrBuffer) fire();
+    else this.ensureCatSamples().then(fire);
+  }
+
   setEnabled(v) {
     this.enabled = v;
     if (v) {
       this.ensure();
     } else {
-      if (this.droneActive) this.stopDrone();
-      if (this.riffPlayingId) this.stopHeroRiff();
       if (this.micActive) this.stopMic();
       if (this.trackPlaying) this.pauseTrack();
     }
@@ -648,7 +963,7 @@ class AudioRigEngine {
   }
 
   setMode(m) {
-    this.mode = m;
+    this.mode = m === 'synth' || m === 'acoustic' ? 'acoustic' : 'guitar';
     this.emit();
   }
 
@@ -658,7 +973,6 @@ class AudioRigEngine {
     return this.timeData;
   }
 
-  // Telemetría FFT de cero asignaciones por frame para el motor Three.js y el HUD Sci-Fi
   getTelemetry() {
     const tel = this.telemetry;
     if (!this.analyser || !this.ctx) {
@@ -682,7 +996,6 @@ class AudioRigEngine {
     const nyquist = sr * 0.5;
     const hzPerBin = nyquist / binCount;
 
-    // RMS desde dominio temporal
     let sumSq = 0;
     const td = this.timeData;
     for (let i = 0; i < td.length; i += 2) {
@@ -693,7 +1006,6 @@ class AudioRigEngine {
     tel.rms = Math.min(1, rmsRaw * 2.6);
     tel.db = rmsRaw > 0.0001 ? Math.max(-60, 20 * Math.log10(rmsRaw)) : -60;
 
-    // Promedio por bandas acústicas + detección de pico espectral
     const bandAvg = (fMin, fMax) => {
       const i0 = Math.max(1, Math.floor(fMin / hzPerBin));
       const i1 = Math.min(binCount - 1, Math.ceil(fMax / hzPerBin));
@@ -708,7 +1020,6 @@ class AudioRigEngine {
     tel.highMid = bandAvg(520, 2400);
     tel.treble = bandAvg(2400, 9500);
 
-    // Frecuencia dominante (entre 65 Hz y 2200 Hz para lectura musical limpia)
     const pStart = Math.max(2, Math.floor(65 / hzPerBin));
     const pEnd = Math.min(binCount - 2, Math.ceil(2200 / hzPerBin));
     let maxVal = 0;
@@ -720,7 +1031,6 @@ class AudioRigEngine {
       }
     }
     if (maxVal > 32) {
-      // Interpolación parabólica sub-bin para mayor precisión de frecuencia en Hz
       const a = this.freqData[maxIdx - 1];
       const b = this.freqData[maxIdx];
       const c = this.freqData[maxIdx + 1];
@@ -733,7 +1043,6 @@ class AudioRigEngine {
       tel.note = '—';
     }
 
-    // 48 barras espectrales en escala logarítmica perceptual (40 Hz -> 11 kHz)
     const minLog = Math.log(40);
     const maxLog = Math.log(11000);
     for (let b = 0; b < 48; b++) {

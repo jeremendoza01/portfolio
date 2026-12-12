@@ -7,19 +7,20 @@ export const ACCENTS = [
 ];
 
 export const SECTIONS = [
-  { id: 'inicio', num: '01', label: 'inicio' },
+  { id: 'inicio', num: '01', label: 'estudio 3d' },
   { id: 'sobre-mi', num: '02', label: 'sobre mí' },
   { id: 'proyectos', num: '03', label: 'proyectos' },
-  { id: 'stack', num: '04', label: 'stack' },
-  { id: 'academia', num: '05', label: 'historia académica' },
-  { id: 'contacto', num: '06', label: 'contacto' },
+  { id: 'musica', num: '04', label: 'música · JAM JDK' },
+  { id: 'stack', num: '05', label: 'stack' },
+  { id: 'academia', num: '06', label: 'historia académica' },
+  { id: 'contacto', num: '07', label: 'contacto' },
 ];
 
 export const TYPED_ROLES = [
   'full stack con React & Node.',
-  'frontend con Tailwind CSS.',
+  'productor musical (JAM JDK).',
+  'frontend con Tailwind CSS & Three.js.',
   'backend con Express & APIs REST.',
-  'apasionado por el rock argentino y las guitarras.',
   'enfocado en código limpio.',
 ];
 

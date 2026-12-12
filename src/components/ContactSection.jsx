@@ -82,15 +82,18 @@ export default function ContactSection({ onToast }) {
     <section
       id="contacto"
       ref={secRef}
-      data-state="5"
+      data-state="6"
       className="relative mx-auto flex min-h-screen max-w-[1440px] flex-col px-[var(--pad)] pb-24 pt-[clamp(90px,13vh,150px)] lg:pb-10"
     >
-      <div className="mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5">
+      <div
+        data-reveal
+        className="mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
+      >
         <span
           className="grid h-11 w-11 flex-none place-items-center self-center rounded-full border font-mono text-[13px]"
           style={{ borderColor: 'var(--acc)', color: 'var(--acc)' }}
         >
-          06
+          07
         </span>
         <h2 className="font-display text-[clamp(32px,5.8vw,88px)] font-extrabold uppercase leading-[0.95] tracking-[-0.03em]">
           Contacto
@@ -138,6 +141,7 @@ export default function ContactSection({ onToast }) {
         {[
           { href: 'https://linkedin.com/in/jeremendoza01/', icon: 'bxl-linkedin', label: 'LinkedIn', cursor: 'linkedin' },
           { href: 'https://github.com/jeremendoza01', icon: 'bxl-github', label: 'GitHub', cursor: 'github' },
+          { href: 'https://linktr.ee/JAMJDK', icon: 'bxl-spotify', label: 'Música · JAM JDK', cursor: 'música' },
           { href: 'https://wa.me/542664001759', icon: 'bxl-whatsapp', label: 'WhatsApp', cursor: 'whatsapp' },
           { href: './assets/CV-Jeremias-Mendoza.pdf', icon: 'bxs-file-pdf', label: 'CV', cursor: 'pdf', download: true },
         ].map((s) => (
@@ -162,7 +166,7 @@ export default function ContactSection({ onToast }) {
           <i className="bx bx-map" /> Villa Mercedes · <b className="font-medium text-[#ecebe6]">{clock}</b>
         </span>
         <span className="opacity-65">
-          tip: tocá las cuerdas del inicio o escribí <b className="text-[#ecebe6]">riffs</b> en la terminal
+          tip: acariciá a <b className="text-[#ecebe6]">Chimuelo</b> en el Estudio 3D o explorá el Audio Lab
         </span>
       </footer>
     </section>

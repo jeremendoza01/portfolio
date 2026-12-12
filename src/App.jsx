@@ -4,10 +4,10 @@ import { ACCENTS, FALLBACK_REPOS, GH_USER, REPO_META } from './data/portfolioDat
 import Loader from './components/Loader';
 import CustomCursor from './components/CustomCursor';
 import Topbar from './components/Topbar';
-import HeroStrings from './components/HeroStrings';
 import Marquee from './components/Marquee';
 import AboutSection from './components/AboutSection';
 import ProjectsSection from './components/ProjectsSection';
+import MusicSection from './components/MusicSection';
 import StackRig from './components/StackRig';
 import AcademicSection from './components/AcademicSection';
 import ContactSection from './components/ContactSection';
@@ -16,9 +16,7 @@ import StudioIntroView from './components/StudioIntroView';
 import AudioLabView from './components/AudioLabView';
 
 export default function App() {
-  // Si el usuario entra con un hash directo (#proyectos, #contacto, etc.), abrimos el portfolio directamente;
-  // de lo contrario, la primera pantalla de entrada es la habitación Estudio 3D interactiva.
-  const [screen, setScreen] = useState(() => (window.location.hash ? 'portfolio' : 'studio'));
+  const [screen, setScreen] = useState('main'); // 'main' (Estudio 3D + Portfolio) | 'audiolab'
   const [accIdx, setAccIdx] = useState(() => +(localStorage.getItem('jm-acc') || 0) % ACCENTS.length);
   const [activeIdx, setActiveIdx] = useState(0);
   const [scrolled, setScrolled] = useState(false);
@@ -31,8 +29,6 @@ export default function App() {
   const [repoTotal, setRepoTotal] = useState(25);
 
   const toastTimerRef = useRef(null);
-  const heroRef = useRef(null);
-  const rigRef = useRef(null);
 
   const accent = ACCENTS[accIdx];
 
@@ -40,7 +36,7 @@ export default function App() {
     setToastMsg(msg);
     setToastVisible(true);
     clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToastVisible(false), 2200);
+    toastTimerRef.current = setTimeout(() => setToastVisible(false), 2400);
   }, []);
 
   useEffect(() => {
@@ -62,34 +58,34 @@ export default function App() {
   const toggleSound = useCallback(() => {
     const next = !audioRig.enabled;
     audioRig.setEnabled(next);
-    showToast(next ? 'sonido activado 🎸' : 'sonido silenciado');
-    if (next) audioRig.pluck(329.63, 1.3, 0.7);
+    showToast(next ? 'guitarra & audio activados 🎸' : 'sonido silenciado');
+    if (next) audioRig.pluck(329.63, 1.5, 0.65);
   }, [showToast]);
 
-  const openPortfolio = useCallback((sectionId = null) => {
-    setScreen('portfolio');
+  const scrollToSection = useCallback((sectionId = 'inicio') => {
+    setScreen('main');
     setTimeout(() => {
-      if (sectionId) {
+      if (sectionId && sectionId !== 'inicio') {
         document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
       } else {
-        window.scrollTo({ top: 0, behavior: 'auto' });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
-    }, 60);
+    }, 45);
   }, []);
 
   const openStudio = useCallback(() => {
-    setScreen('studio');
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+    scrollToSection('inicio');
+  }, [scrollToSection]);
 
   const openAudioLab = useCallback(() => {
     setScreen('audiolab');
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
-  // Scroll tracking cuando el portfolio está visible
+  // Scroll tracking + Scroll-Reveal FX compartido (1 solo IntersectionObserver)
   useEffect(() => {
-    if (screen !== 'portfolio') return undefined;
+    if (screen !== 'main') return undefined;
+
     const onScroll = () => {
       const y = window.scrollY;
       const vh = window.innerHeight;
@@ -107,7 +103,25 @@ export default function App() {
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+
+    const revealEls = document.querySelectorAll('[data-reveal]');
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('revealed');
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
+    );
+    revealEls.forEach((el) => io.observe(el));
+
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      io.disconnect();
+    };
   }, [screen]);
 
   // Fetch dinámico de repos de GitHub
@@ -175,7 +189,7 @@ export default function App() {
       }
     }
     console.log(
-      '%c JM %c React + Three.js + Rock Argentino. escribime: mjeremiasadriel@gmail.com ',
+      '%c JM %c React + Three.js + JAM JDK. pista: acariciá a Chimuelo 5 veces 🐾 ',
       'background:#c8ff2e;color:#000;font-weight:700;padding:4px 6px;border-radius:4px 0 0 4px',
       'background:#111;color:#c8ff2e;padding:4px 6px;border-radius:0 4px 4px 0'
     );
@@ -187,33 +201,23 @@ export default function App() {
       <div className="grain" aria-hidden="true" />
       <CustomCursor />
 
-      {screen === 'studio' && (
-        <StudioIntroView
-          accentHex={accent.hex}
-          soundEnabled={soundEnabled}
-          onToggleSound={toggleSound}
-          onCycleAccent={cycleAccent}
-          onOpenTerminal={() => setTermOpen(true)}
-          onEnterPortfolio={openPortfolio}
-          onEnterAudioLab={openAudioLab}
-          onToast={showToast}
-        />
-      )}
-
       {screen === 'audiolab' && (
-        <AudioLabView
-          accentHex={accent.hex}
-          soundEnabled={soundEnabled}
-          onToggleSound={toggleSound}
-          onCycleAccent={cycleAccent}
-          onBackToStudio={openStudio}
-          onGoToPortfolio={() => openPortfolio()}
-          onToast={showToast}
-        />
+        <div className="screen-enter">
+          <AudioLabView
+            accentHex={accent.hex}
+            soundEnabled={soundEnabled}
+            onToggleSound={toggleSound}
+            onCycleAccent={cycleAccent}
+            onBackToStudio={openStudio}
+            onGoToPortfolio={() => scrollToSection('proyectos')}
+            onGoToMusic={() => scrollToSection('musica')}
+            onToast={showToast}
+          />
+        </div>
       )}
 
-      {screen === 'portfolio' && (
-        <>
+      {screen === 'main' && (
+        <div className="screen-enter">
           <div
             className="fixed left-0 top-0 z-[800] h-[2px] w-full origin-left"
             style={{ background: 'var(--acc)', transform: `scaleX(${progress})` }}
@@ -232,21 +236,21 @@ export default function App() {
           />
 
           <main>
-            <HeroStrings
-              ref={heroRef}
-              accentRgb={accent.rgb}
-              onOpenTerminal={() => setTermOpen(true)}
-              onOpenStudio={openStudio}
-              onOpenAudioLab={openAudioLab}
+            <StudioIntroView
+              accentHex={accent.hex}
+              onScrollToSection={scrollToSection}
+              onEnterAudioLab={openAudioLab}
+              onToast={showToast}
             />
             <Marquee />
             <AboutSection repoTotal={repoTotal} />
             <ProjectsSection repos={repos} onToast={showToast} />
-            <StackRig ref={rigRef} accentRgb={accent.rgb} onToast={showToast} />
+            <MusicSection onOpenAudioLab={openAudioLab} onToast={showToast} />
+            <StackRig accentRgb={accent.rgb} onToast={showToast} />
             <AcademicSection />
             <ContactSection onToast={showToast} />
           </main>
-        </>
+        </div>
       )}
 
       <TerminalModal
@@ -254,16 +258,12 @@ export default function App() {
         onClose={() => setTermOpen(false)}
         repoCount={repos.length}
         onCycleAccent={cycleAccent}
-        onNavigatePortfolio={openPortfolio}
+        onNavigatePortfolio={scrollToSection}
         onOpenStudio={openStudio}
         onOpenAudioLab={openAudioLab}
         onStrumHero={() => {
-          openPortfolio('inicio');
-          setTimeout(() => heroRef.current?.strumChord(true), 450);
-        }}
-        onPlayRiff={(id) => {
-          openPortfolio('stack');
-          setTimeout(() => rigRef.current?.playRiff(id), 650);
+          const chordName = audioRig.strumAcousticChord();
+          showToast(`acústica roja · acorde ${chordName} 🎸`);
         }}
       />
 

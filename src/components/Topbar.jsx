@@ -17,8 +17,8 @@ export default function Topbar({
       <header
         className={`fixed inset-x-0 top-0 z-[700] flex items-center justify-between gap-5 px-[var(--pad)] transition-all duration-300 ${
           scrolled
-            ? 'border-b border-white/10 bg-[#0a0a0c]/75 py-2.5 backdrop-blur-xl'
-            : 'py-4'
+            ? 'border-b border-white/10 bg-[#0a0a0c]/80 py-2.5 backdrop-blur-xl'
+            : 'bg-gradient-to-b from-[#06070a]/75 via-[#06070a]/30 to-transparent py-4'
         }`}
       >
         <a href="#inicio" className="group flex items-center gap-2.5" data-cursor="inicio" aria-label="Inicio">
@@ -44,7 +44,7 @@ export default function Topbar({
         >
           <span>
             TRACK <b style={{ color: 'var(--acc)' }}>{current.num}</b>
-            <span className="opacity-50">/06</span>
+            <span className="opacity-50">/07</span>
           </span>
           <span className="border-l border-white/10 pl-3 text-[#ecebe6]">{current.label}</span>
         </div>
@@ -54,7 +54,12 @@ export default function Topbar({
             type="button"
             onClick={onOpenStudio}
             data-cursor="estudio 3d"
-            className="hidden items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.03] px-3 py-1.5 font-mono text-[11px] font-medium text-[#ecebe6] transition-colors hover:border-[var(--acc)] hover:text-[var(--acc)] sm:inline-flex"
+            className="hidden items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] font-medium transition-colors sm:inline-flex"
+            style={
+              activeIdx === 0
+                ? { borderColor: 'var(--acc)', background: 'rgba(var(--acc-rgb), 0.12)', color: 'var(--acc)' }
+                : { borderColor: 'rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.03)', color: '#ecebe6' }
+            }
           >
             <i className="bx bx-cube-alt text-sm" style={{ color: 'var(--acc)' }} />
             <span>Estudio 3D</span>

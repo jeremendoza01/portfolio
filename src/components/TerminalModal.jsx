@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { RIFFS } from '../data/riffs';
 
 const esc = (s) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,6 +8,8 @@ const SECTION_MAP = {
   sobre: 'sobre-mi',
   'sobre-mi': 'sobre-mi',
   proyectos: 'proyectos',
+  musica: 'musica',
+  música: 'musica',
   stack: 'stack',
   skills: 'stack',
   academia: 'academia',
@@ -41,11 +42,12 @@ const ALIAS = {
   contratar: 'contacto',
   hire: 'contacto',
   goto: 'ir',
-  tocar: 'riff',
-  play: 'riff',
   theme: 'tema',
-  musica: 'rock',
-  música: 'rock',
+  música: 'musica',
+  spotify: 'musica',
+  jam: 'musica',
+  gato: 'chimuelo',
+  cat: 'chimuelo',
   guitarra: 'acorde',
   room: 'estudio',
   habitacion: 'estudio',
@@ -69,7 +71,6 @@ export default function TerminalModal({
   onOpenStudio,
   onOpenAudioLab,
   onStrumHero,
-  onPlayRiff,
 }) {
   const [lines, setLines] = useState([
     {
@@ -107,12 +108,12 @@ export default function TerminalModal({
   <b>contacto</b>        cómo encontrarme
   <b>cv</b>              descargar mi CV
   <b>github</b> · <b>linkedin</b>   abrir perfiles
-  <b>ir</b> &lt;sección&gt;    navegar (inicio, sobre, proyectos, stack, academia, contacto)
+  <b>ir</b> &lt;sección&gt;    navegar (inicio, sobre, proyectos, musica, stack, academia, contacto)
+  <b>musica</b>          álbumes y singles de JAM JDK en Spotify / Linktree
   <b>estudio</b>         volver a la habitación Estudio 3D interactiva
-  <b>audiolab</b>        abrir la pantalla sónica 3D (Cimática Chladni &amp; cuerdas)
-  <b>acorde</b>          rasguear acorde en las cuerdas del portfolio
-  <b>riffs</b>           listar los 4 riffs (rock argentino e internacional)
-  <b>riff</b> [nombre]   tocar un riff (ej: riff soda, riff smoke, riff nirvana)
+  <b>audiolab</b>        abrir el Audio Lab 3D (escultura sonora, pads, beat maker y ondas)
+  <b>chimuelo</b>        info sobre Chimuelo 🐾
+  <b>acorde</b>          rasguear acorde en guitarra acústica real
   <b>tema</b>            cambiar color de acento
   <b>ls</b> · <b>cat</b> · <b>echo</b> · <b>date</b> · <b>history</b> · <b>clear</b> · <b>exit</b>`,
     whoami: () => `<b>Jeremías Adriel Mendoza</b>
@@ -190,19 +191,6 @@ wa ${link('https://wa.me/542664001759', '+54 266 400-1759')}`,
       onStrumHero?.();
       return '';
     },
-    riffs: () =>
-      `<span style="color:var(--acc)">riffs disponibles</span> (escribí <b>riff &lt;id&gt;</b>)\n` +
-      RIFFS.map((r) => `  <b>${r.id.padEnd(20)}</b> ${r.name} · ${r.artist} [${r.origin} · ${r.bpm} BPM]`).join('\n'),
-    riff: (a) => {
-      const q = (a.join(' ') || '').toLowerCase();
-      const found = q
-        ? RIFFS.find((r) => r.id.includes(q) || r.name.toLowerCase().includes(q) || r.artist.toLowerCase().includes(q))
-        : RIFFS[0];
-      if (!found) return `<span class="text-[#ff6b6b]">no encontré ese riff. probá: riffs</span>`;
-      onClose();
-      onPlayRiff?.(found.id);
-      return '';
-    },
     tema: () => {
       const name = onCycleAccent?.();
       return `acento cambiado a <span style="color:var(--acc)">${name}</span>`;
@@ -225,7 +213,13 @@ wa ${link('https://wa.me/542664001759', '+54 266 400-1759')}`,
     },
     sudo: () => `<span class="text-[#ff6b6b]">jere no está en el archivo sudoers. este incidente será reportado 😏</span>\npero podés contratarlo: escribí <span style="color:var(--acc)">contacto</span>`,
     rm: () => `<span class="text-[#ff6b6b]">buen intento. 🙃</span>`,
-    rock: () => '🎸 código y rock argentino. probá <span style="color:var(--acc)">riffs</span> o <span style="color:var(--acc)">acorde</span>',
+    musica: () => `🎧 <b>JAM JDK</b> — Producción musical (San Luis, AR)
+  linktree  ${link('https://linktr.ee/JAMJDK', 'linktr.ee/JAMJDK')}
+  spotify   ${link('https://open.spotify.com/artist/53RK0yZgDdgDXx5qvBZwVc', 'open.spotify.com/artist/JAM-JDK')}
+  álbumes   Voxelaria · olumchie · Lost Mind · It's Magic · Odyssey's Echo · Wanderlost
+  <span class="text-[#8d8d97]">escribí <b>ir musica</b> para abrir el reproductor de Spotify</span>`,
+    chimuelo: () => `🐾 <b>Chimuelo</b> descansa en su almohadón del Estudio 3D.
+  <span style="color:var(--acc)">estudio</span> para subir a la habitación, acariciarlo y escucharlo ronronear feliz.`,
     hola: () => '¡hola! 👋 gracias por pasar. escribí <span style="color:var(--acc)">help</span> para empezar.',
   };
 
