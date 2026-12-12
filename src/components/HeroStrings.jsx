@@ -5,7 +5,10 @@ import { HERO_CHORDS, TYPED_ROLES } from '../data/portfolioData';
 const STRING_NAMES = ['e', 'B', 'G', 'D', 'A', 'E'];
 const GAUGES = [1.0, 1.25, 1.55, 1.95, 2.35, 2.85];
 
-const HeroStrings = forwardRef(function HeroStrings({ accentRgb, onOpenTerminal }, ref) {
+const HeroStrings = forwardRef(function HeroStrings(
+  { accentRgb, onOpenTerminal, onOpenStudio, onOpenAudioLab },
+  ref
+) {
   const heroRef = useRef(null);
   const canvasRef = useRef(null);
   const [typed, setTyped] = useState('');
@@ -28,7 +31,6 @@ const HeroStrings = forwardRef(function HeroStrings({ accentRgb, onOpenTerminal 
     }))
   );
 
-  // Efecto typed roles
   useEffect(() => {
     let r = 0;
     let i = 0;
@@ -68,17 +70,14 @@ const HeroStrings = forwardRef(function HeroStrings({ accentRgb, onOpenTerminal 
 
   const strumChord = (forceSound = true) => {
     if (forceSound && !audioRig.enabled) audioRig.setEnabled(true);
-    let nextIdx = Math.floor(Math.random() * HERO_CHORDS.length);
-    if (HERO_CHORDS.length > 1 && nextIdx === chordIdxRef.current) {
-      nextIdx = (nextIdx + 1) % HERO_CHORDS.length;
-    }
-    chordIdxRef.current = nextIdx;
-    setChordName(HERO_CHORDS[nextIdx].name);
+    const currentIdx = chordIdxRef.current;
+    setChordName(HERO_CHORDS[currentIdx].name);
     [5, 4, 3, 2, 1, 0].forEach((idx, step) => {
       setTimeout(() => {
         pluckString(stringsRef.current[idx], 18, 0.36 + step * 0.05, forceSound || audioRig.enabled);
       }, step * 40);
     });
+    chordIdxRef.current = (currentIdx + 1) % HERO_CHORDS.length;
   };
 
   useImperativeHandle(ref, () => ({ strumChord }));
@@ -159,7 +158,6 @@ const HeroStrings = forwardRef(function HeroStrings({ accentRgb, onOpenTerminal 
         ctx.clearRect(0, 0, W, H);
         const acc = accentRgbRef.current;
 
-        // Trastes minimalistas tipo diapasón
         const frets = 8;
         ctx.strokeStyle = 'rgba(255,255,255,0.035)';
         ctx.lineWidth = 1;
@@ -274,6 +272,24 @@ const HeroStrings = forwardRef(function HeroStrings({ accentRgb, onOpenTerminal 
             <span>Ver proyectos</span>
             <i className="bx bx-right-arrow-alt text-xl" />
           </a>
+          <button
+            type="button"
+            onClick={onOpenStudio}
+            data-cursor="estudio 3d"
+            className="btn-sweep btn-sweep-ghost inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-[#0a0a0c]/60 px-6 py-3.5 text-[15px] font-semibold backdrop-blur-md transition-colors"
+          >
+            <i className="bx bx-cube-alt text-lg" style={{ color: 'var(--acc)' }} />
+            <span>Estudio 3D</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenAudioLab}
+            data-cursor="audio lab"
+            className="btn-sweep btn-sweep-ghost inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-[#0a0a0c]/60 px-6 py-3.5 text-[15px] font-semibold backdrop-blur-md transition-colors"
+          >
+            <i className="bx bx-equalizer text-lg" style={{ color: 'var(--acc)' }} />
+            <span>Audio Lab 3D</span>
+          </button>
           <a
             href="./assets/CV-Jeremias-Mendoza.pdf"
             download
@@ -283,15 +299,6 @@ const HeroStrings = forwardRef(function HeroStrings({ accentRgb, onOpenTerminal 
             <i className="bx bx-download text-lg" />
             <span>Descargar CV</span>
           </a>
-          <button
-            type="button"
-            onClick={() => strumChord(true)}
-            data-cursor="rasguear"
-            className="btn-sweep btn-sweep-ghost inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-[#0a0a0c]/60 px-6 py-3.5 text-[15px] font-semibold backdrop-blur-md transition-colors"
-          >
-            <i className="bx bx-music text-lg" />
-            <span>Rasguear acorde</span>
-          </button>
           <button
             type="button"
             onClick={onOpenTerminal}

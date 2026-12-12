@@ -12,8 +12,13 @@ import StackRig from './components/StackRig';
 import AcademicSection from './components/AcademicSection';
 import ContactSection from './components/ContactSection';
 import TerminalModal from './components/TerminalModal';
+import StudioIntroView from './components/StudioIntroView';
+import AudioLabView from './components/AudioLabView';
 
 export default function App() {
+  // Si el usuario entra con un hash directo (#proyectos, #contacto, etc.), abrimos el portfolio directamente;
+  // de lo contrario, la primera pantalla de entrada es la habitación Estudio 3D interactiva.
+  const [screen, setScreen] = useState(() => (window.location.hash ? 'portfolio' : 'studio'));
   const [accIdx, setAccIdx] = useState(() => +(localStorage.getItem('jm-acc') || 0) % ACCENTS.length);
   const [activeIdx, setActiveIdx] = useState(0);
   const [scrolled, setScrolled] = useState(false);
@@ -38,7 +43,6 @@ export default function App() {
     toastTimerRef.current = setTimeout(() => setToastVisible(false), 2200);
   }, []);
 
-  // Aplicar acento CSS
   useEffect(() => {
     document.documentElement.style.setProperty('--acc', accent.hex);
     document.documentElement.style.setProperty('--acc-rgb', accent.rgb);
@@ -46,30 +50,46 @@ export default function App() {
   }, [accIdx, accent]);
 
   const cycleAccent = useCallback(() => {
-    let nextName = '';
-    setAccIdx((prev) => {
-      const next = (prev + 1) % ACCENTS.length;
-      nextName = ACCENTS[next].name;
-      return next;
-    });
+    setAccIdx((prev) => (prev + 1) % ACCENTS.length);
     const nextIdx = (accIdx + 1) % ACCENTS.length;
-    nextName = ACCENTS[nextIdx].name;
+    const nextName = ACCENTS[nextIdx].name;
     showToast(`acento: ${nextName}`);
     return nextName;
   }, [accIdx, showToast]);
 
-  // Suscripción a estado de audio
   useEffect(() => audioRig.subscribe(({ enabled }) => setSoundEnabled(enabled)), []);
 
   const toggleSound = useCallback(() => {
     const next = !audioRig.enabled;
     audioRig.setEnabled(next);
-    showToast(next ? 'ampli encendido 🎸' : 'sonido silenciado');
+    showToast(next ? 'sonido activado 🎸' : 'sonido silenciado');
     if (next) audioRig.pluck(329.63, 1.3, 0.7);
   }, [showToast]);
 
-  // Scroll tracking (progreso + sección activa)
+  const openPortfolio = useCallback((sectionId = null) => {
+    setScreen('portfolio');
+    setTimeout(() => {
+      if (sectionId) {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    }, 60);
+  }, []);
+
+  const openStudio = useCallback(() => {
+    setScreen('studio');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const openAudioLab = useCallback(() => {
+    setScreen('audiolab');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  // Scroll tracking cuando el portfolio está visible
   useEffect(() => {
+    if (screen !== 'portfolio') return undefined;
     const onScroll = () => {
       const y = window.scrollY;
       const vh = window.innerHeight;
@@ -88,7 +108,7 @@ export default function App() {
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [screen]);
 
   // Fetch dinámico de repos de GitHub
   useEffect(() => {
@@ -155,7 +175,7 @@ export default function App() {
       }
     }
     console.log(
-      '%c JM %c React + Tailwind + Rock Argentino. escribime: mjeremiasadriel@gmail.com ',
+      '%c JM %c React + Three.js + Rock Argentino. escribime: mjeremiasadriel@gmail.com ',
       'background:#c8ff2e;color:#000;font-weight:700;padding:4px 6px;border-radius:4px 0 0 4px',
       'background:#111;color:#c8ff2e;padding:4px 6px;border-radius:0 4px 4px 0'
     );
@@ -167,42 +187,84 @@ export default function App() {
       <div className="grain" aria-hidden="true" />
       <CustomCursor />
 
-      <div
-        className="fixed left-0 top-0 z-[800] h-[2px] w-full origin-left"
-        style={{ background: 'var(--acc)', transform: `scaleX(${progress})` }}
-        aria-hidden="true"
-      />
-
-      <Topbar
-        activeIdx={activeIdx}
-        scrolled={scrolled}
-        soundEnabled={soundEnabled}
-        onToggleSound={toggleSound}
-        onOpenTerminal={() => setTermOpen(true)}
-        onCycleAccent={cycleAccent}
-      />
-
-      <main>
-        <HeroStrings
-          ref={heroRef}
-          accentRgb={accent.rgb}
+      {screen === 'studio' && (
+        <StudioIntroView
+          accentHex={accent.hex}
+          soundEnabled={soundEnabled}
+          onToggleSound={toggleSound}
+          onCycleAccent={cycleAccent}
           onOpenTerminal={() => setTermOpen(true)}
+          onEnterPortfolio={openPortfolio}
+          onEnterAudioLab={openAudioLab}
+          onToast={showToast}
         />
-        <Marquee />
-        <AboutSection repoTotal={repoTotal} />
-        <ProjectsSection repos={repos} onToast={showToast} />
-        <StackRig ref={rigRef} accentRgb={accent.rgb} onToast={showToast} />
-        <AcademicSection />
-        <ContactSection onToast={showToast} />
-      </main>
+      )}
+
+      {screen === 'audiolab' && (
+        <AudioLabView
+          accentHex={accent.hex}
+          soundEnabled={soundEnabled}
+          onToggleSound={toggleSound}
+          onCycleAccent={cycleAccent}
+          onBackToStudio={openStudio}
+          onGoToPortfolio={() => openPortfolio()}
+          onToast={showToast}
+        />
+      )}
+
+      {screen === 'portfolio' && (
+        <>
+          <div
+            className="fixed left-0 top-0 z-[800] h-[2px] w-full origin-left"
+            style={{ background: 'var(--acc)', transform: `scaleX(${progress})` }}
+            aria-hidden="true"
+          />
+
+          <Topbar
+            activeIdx={activeIdx}
+            scrolled={scrolled}
+            soundEnabled={soundEnabled}
+            onToggleSound={toggleSound}
+            onOpenTerminal={() => setTermOpen(true)}
+            onCycleAccent={cycleAccent}
+            onOpenStudio={openStudio}
+            onOpenAudioLab={openAudioLab}
+          />
+
+          <main>
+            <HeroStrings
+              ref={heroRef}
+              accentRgb={accent.rgb}
+              onOpenTerminal={() => setTermOpen(true)}
+              onOpenStudio={openStudio}
+              onOpenAudioLab={openAudioLab}
+            />
+            <Marquee />
+            <AboutSection repoTotal={repoTotal} />
+            <ProjectsSection repos={repos} onToast={showToast} />
+            <StackRig ref={rigRef} accentRgb={accent.rgb} onToast={showToast} />
+            <AcademicSection />
+            <ContactSection onToast={showToast} />
+          </main>
+        </>
+      )}
 
       <TerminalModal
         open={termOpen}
         onClose={() => setTermOpen(false)}
         repoCount={repos.length}
         onCycleAccent={cycleAccent}
-        onStrumHero={() => heroRef.current?.strumChord(true)}
-        onPlayRiff={(id) => rigRef.current?.playRiff(id)}
+        onNavigatePortfolio={openPortfolio}
+        onOpenStudio={openStudio}
+        onOpenAudioLab={openAudioLab}
+        onStrumHero={() => {
+          openPortfolio('inicio');
+          setTimeout(() => heroRef.current?.strumChord(true), 450);
+        }}
+        onPlayRiff={(id) => {
+          openPortfolio('stack');
+          setTimeout(() => rigRef.current?.playRiff(id), 650);
+        }}
       />
 
       <div

@@ -47,6 +47,13 @@ const ALIAS = {
   musica: 'rock',
   música: 'rock',
   guitarra: 'acorde',
+  room: 'estudio',
+  habitacion: 'estudio',
+  habitación: 'estudio',
+  studio: 'estudio',
+  audio: 'audiolab',
+  lab: 'audiolab',
+  synth: 'audiolab',
   cls: 'clear',
   quit: 'exit',
   hello: 'hola',
@@ -58,6 +65,9 @@ export default function TerminalModal({
   onClose,
   repoCount,
   onCycleAccent,
+  onNavigatePortfolio,
+  onOpenStudio,
+  onOpenAudioLab,
   onStrumHero,
   onPlayRiff,
 }) {
@@ -98,7 +108,9 @@ export default function TerminalModal({
   <b>cv</b>              descargar mi CV
   <b>github</b> · <b>linkedin</b>   abrir perfiles
   <b>ir</b> &lt;sección&gt;    navegar (inicio, sobre, proyectos, stack, academia, contacto)
-  <b>acorde</b>          rasguear acorde en las cuerdas del inicio
+  <b>estudio</b>         volver a la habitación Estudio 3D interactiva
+  <b>audiolab</b>        abrir la pantalla sónica 3D (Cimática Chladni &amp; cuerdas)
+  <b>acorde</b>          rasguear acorde en las cuerdas del portfolio
   <b>riffs</b>           listar los 4 riffs (rock argentino e internacional)
   <b>riff</b> [nombre]   tocar un riff (ej: riff soda, riff smoke, riff nirvana)
   <b>tema</b>            cambiar color de acento
@@ -160,13 +172,22 @@ wa ${link('https://wa.me/542664001759', '+54 266 400-1759')}`,
       const id = SECTION_MAP[(a[0] || '').toLowerCase()];
       if (!id) return `<span class="text-[#ff6b6b]">uso: ir &lt;inicio|sobre|proyectos|stack|academia|contacto&gt;</span>`;
       onClose();
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+      onNavigatePortfolio?.(id);
+      return '';
+    },
+    estudio: () => {
+      onClose();
+      onOpenStudio?.();
+      return '';
+    },
+    audiolab: () => {
+      onClose();
+      onOpenAudioLab?.();
       return '';
     },
     acorde: () => {
       onClose();
-      document.getElementById('inicio')?.scrollIntoView({ behavior: 'smooth' });
-      setTimeout(() => onStrumHero?.(), 550);
+      onStrumHero?.();
       return '';
     },
     riffs: () =>
@@ -179,8 +200,7 @@ wa ${link('https://wa.me/542664001759', '+54 266 400-1759')}`,
         : RIFFS[0];
       if (!found) return `<span class="text-[#ff6b6b]">no encontré ese riff. probá: riffs</span>`;
       onClose();
-      document.getElementById('stack')?.scrollIntoView({ behavior: 'smooth' });
-      setTimeout(() => onPlayRiff?.(found.id), 750);
+      onPlayRiff?.(found.id);
       return '';
     },
     tema: () => {

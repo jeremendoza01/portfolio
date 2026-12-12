@@ -7,6 +7,8 @@ export default function Topbar({
   onToggleSound,
   onOpenTerminal,
   onCycleAccent,
+  onOpenStudio,
+  onOpenAudioLab,
 }) {
   const current = SECTIONS[activeIdx] || SECTIONS[0];
 
@@ -48,7 +50,25 @@ export default function Topbar({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="mr-1.5 hidden items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 font-mono text-[11px] text-[#8d8d97] xl:inline-flex">
+          <button
+            type="button"
+            onClick={onOpenStudio}
+            data-cursor="estudio 3d"
+            className="hidden items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.03] px-3 py-1.5 font-mono text-[11px] font-medium text-[#ecebe6] transition-colors hover:border-[var(--acc)] hover:text-[var(--acc)] sm:inline-flex"
+          >
+            <i className="bx bx-cube-alt text-sm" style={{ color: 'var(--acc)' }} />
+            <span>Estudio 3D</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenAudioLab}
+            data-cursor="audio lab"
+            className="hidden items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.03] px-3 py-1.5 font-mono text-[11px] font-medium text-[#ecebe6] transition-colors hover:border-[var(--acc)] hover:text-[var(--acc)] md:inline-flex"
+          >
+            <i className="bx bx-equalizer text-sm" style={{ color: 'var(--acc)' }} />
+            <span>Audio Lab</span>
+          </button>
+          <span className="mr-1 hidden items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 font-mono text-[11px] text-[#8d8d97] 2xl:inline-flex">
             <i className="pulse-dot h-[7px] w-[7px] rounded-full" style={{ background: 'var(--acc)' }} />
             abierto a oportunidades
           </span>

@@ -112,6 +112,8 @@ const StackRig = forwardRef(function StackRig({ accentRgb, onToast }, ref) {
       }
 
       stopRiff();
+      if (audioRig.droneActive) audioRig.stopDrone();
+      if (audioRig.riffPlayingId) audioRig.stopHeroRiff();
       setSelectedRiffId(riff.id);
       if (!keepCustomBpm) {
         setBpm(riff.bpm);
