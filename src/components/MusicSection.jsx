@@ -18,7 +18,7 @@ export default function MusicSection({ onOpenAudioLab, onToast }) {
     <section
       id="musica"
       data-state="3"
-      className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(90px,13vh,150px)]"
+      className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(64px,10vh,150px)]"
     >
       {/* Encabezado de sección */}
       <div
@@ -42,7 +42,7 @@ export default function MusicSection({ onOpenAudioLab, onToast }) {
       {/* Cabecera de artista + Reproductor Spotify interactivo */}
       <div
         data-reveal
-        className="mb-10 grid grid-cols-1 gap-5 rounded-[24px] border border-white/10 bg-gradient-to-br from-[#12131a] via-[#0e0f15] to-[#0a0a0e] p-6 lg:grid-cols-[1.1fr_1fr] lg:p-8"
+        className="mb-8 grid grid-cols-1 gap-5 rounded-[24px] border border-white/10 bg-gradient-to-br from-[#12131a] via-[#0e0f15] to-[#0a0a0e] p-4 sm:mb-10 sm:p-6 lg:grid-cols-[1.1fr_1fr] lg:p-8"
       >
         <div className="flex flex-col justify-between gap-6">
           <div>
@@ -60,15 +60,15 @@ export default function MusicSection({ onOpenAudioLab, onToast }) {
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2 sm:gap-2.5">
             <a
               href={ARTIST.spotifyArtist}
               target="_blank"
               rel="noopener noreferrer"
               data-cursor="spotify"
-              className="btn-sweep inline-flex items-center gap-2 rounded-full bg-[#1ed760] px-5 py-2.5 text-sm font-bold text-black transition-transform hover:scale-[1.02]"
+              className="btn-sweep inline-flex items-center gap-2 rounded-full bg-[#1ed760] px-4 py-2 text-xs font-bold text-black transition-transform hover:scale-[1.02] sm:px-5 sm:py-2.5 sm:text-sm"
             >
-              <i className="bx bxl-spotify text-lg" />
+              <i className="bx bxl-spotify text-base sm:text-lg" />
               <span>Perfil en Spotify</span>
             </a>
             <a
@@ -76,18 +76,18 @@ export default function MusicSection({ onOpenAudioLab, onToast }) {
               target="_blank"
               rel="noopener noreferrer"
               data-cursor="linktree"
-              className="btn-sweep btn-sweep-ghost inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold"
+              className="btn-sweep btn-sweep-ghost inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs font-semibold sm:px-5 sm:py-2.5 sm:text-sm"
             >
-              <i className="bx bx-link-external text-base" />
+              <i className="bx bx-link-external text-sm sm:text-base" />
               <span>Linktree / YouTube</span>
             </a>
             <button
               type="button"
               onClick={onOpenAudioLab}
               data-cursor="audio lab"
-              className="btn-sweep btn-sweep-ghost inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold"
+              className="btn-sweep btn-sweep-ghost inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs font-semibold sm:px-5 sm:py-2.5 sm:text-sm"
             >
-              <i className="bx bx-equalizer text-base" style={{ color: 'var(--acc)' }} />
+              <i className="bx bx-equalizer text-sm sm:text-base" style={{ color: 'var(--acc)' }} />
               <span>Abrir Audio Lab 3D</span>
             </button>
           </div>
@@ -195,7 +195,7 @@ export default function MusicSection({ onOpenAudioLab, onToast }) {
       {/* Grilla de lanzamientos con efecto vinilo al hover */}
       <div
         data-reveal
-        className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6"
       >
         {list.map((item) => {
           const active = selected.id === item.id;
@@ -205,7 +205,7 @@ export default function MusicSection({ onOpenAudioLab, onToast }) {
               type="button"
               onClick={() => pickRelease(item)}
               data-cursor="escuchar"
-              className={`group relative flex flex-col overflow-hidden rounded-[18px] border p-2.5 text-left transition-all duration-300 hover:-translate-y-1 ${
+              className={`group relative flex flex-col overflow-hidden rounded-[16px] border p-2 text-left transition-all duration-300 hover:-translate-y-1 sm:rounded-[18px] sm:p-2.5 ${
                 active
                   ? 'border-[var(--acc)] bg-[#14161e] shadow-[0_14px_34px_-12px_rgba(var(--acc-rgb),0.3)]'
                   : 'border-white/10 bg-[#111116] hover:border-white/25'

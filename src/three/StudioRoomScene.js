@@ -22,7 +22,7 @@ export const STUDIO_HOTSPOTS = [
   {
     id: 'audio',
     code: '02',
-    label: 'Guitarras & Audio Lab',
+    label: 'Audio Lab 3D',
     sub: 'Abrir laboratorio sónico 3D',
     pin: true,
     primary: true,
@@ -196,6 +196,7 @@ export class StudioRoomScene {
     this.camLook = this.baseCamLook.clone();
     this.camera.position.copy(this.camPos);
     this.fitScale = 1;
+    this.aspect = this.width / Math.max(1, this.height);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: this.q.antialias,
@@ -212,7 +213,18 @@ export class StudioRoomScene {
     this.pointerNDC = new THREE.Vector2(0, 0);
     this.pointerInside = false;
     this.pointerDirty = false;
-    this.drag = { active: false, moved: false, startX: 0, startY: 0, lastX: 0, lastY: 0, yaw: 0, pitch: 0 };
+    this.drag = {
+      active: false,
+      moved: false,
+      isTouch: false,
+      lockAxis: null,
+      startX: 0,
+      startY: 0,
+      lastX: 0,
+      lastY: 0,
+      yaw: 0,
+      pitch: 0,
+    };
     this.raycaster = new THREE.Raycaster();
     this.pickables = [];
     this.tmpV = new THREE.Vector3();
@@ -1259,40 +1271,77 @@ export class StudioRoomScene {
     return hits.length ? hits[0] : null;
   }
 
-  handlePointerMove(clientX, clientY, rect) {
+  handlePointerMove(clientX, clientY, rect, pointerType = 'mouse') {
     this.pointerNDC.set(
       ((clientX - rect.left) / (rect.width || 1)) * 2 - 1,
       -(((clientY - rect.top) / (rect.height || 1)) * 2 - 1)
     );
-    this.pointerInside = true;
+    this.pointerInside = pointerType !== 'touch';
 
     if (this.drag.active) {
-      if (Math.hypot(clientX - this.drag.startX, clientY - this.drag.startY) > 5) this.drag.moved = true;
-      this.drag.yaw = Math.max(-0.42, Math.min(0.42, this.drag.yaw - (clientX - this.drag.lastX) * 0.0032));
-      this.drag.pitch = Math.max(-0.18, Math.min(0.24, this.drag.pitch + (clientY - this.drag.lastY) * 0.0024));
+      const totalDx = clientX - this.drag.startX;
+      const totalDy = clientY - this.drag.startY;
+      const isTouch = this.drag.isTouch || pointerType === 'touch';
+
+      if (Math.hypot(totalDx, totalDy) > 6) {
+        this.drag.moved = true;
+        if (isTouch && !this.drag.lockAxis) {
+          this.drag.lockAxis = Math.abs(totalDy) > Math.abs(totalDx) * 1.1 ? 'y' : 'x';
+        }
+      }
+
+      if (isTouch && this.drag.lockAxis === 'y') {
+        this.drag.lastX = clientX;
+        this.drag.lastY = clientY;
+        return;
+      }
+
+      const maxYaw = this.aspect < 0.95 ? 0.62 : 0.42;
+      this.drag.yaw = Math.max(-maxYaw, Math.min(maxYaw, this.drag.yaw - (clientX - this.drag.lastX) * 0.0036));
+      if (!isTouch) {
+        this.drag.pitch = Math.max(-0.18, Math.min(0.24, this.drag.pitch + (clientY - this.drag.lastY) * 0.0024));
+      }
       this.drag.lastX = clientX;
       this.drag.lastY = clientY;
       return;
     }
-    this.pointerDirty = true;
+    if (pointerType !== 'touch') this.pointerDirty = true;
   }
 
   handlePointerLeave() {
     this.pointerInside = false;
     this.drag.active = false;
+    this.drag.lockAxis = null;
     if (this.hoveredId) {
       this.hoveredId = null;
       this.onHoverHotspot?.(null, '');
     }
   }
 
-  handlePointerDown(clientX, clientY) {
-    this.drag = { ...this.drag, active: true, moved: false, startX: clientX, startY: clientY, lastX: clientX, lastY: clientY };
+  handlePointerCancel() {
+    this.drag.active = false;
+    this.drag.moved = false;
+    this.drag.lockAxis = null;
+  }
+
+  handlePointerDown(clientX, clientY, pointerType = 'mouse') {
+    this.drag = {
+      ...this.drag,
+      active: true,
+      moved: false,
+      isTouch: pointerType === 'touch',
+      lockAxis: null,
+      startX: clientX,
+      startY: clientY,
+      lastX: clientX,
+      lastY: clientY,
+    };
   }
 
   handlePointerUp(clientX, clientY, rect) {
     const moved = this.drag.moved;
     this.drag.active = false;
+    this.drag.lockAxis = null;
     if (moved) return;
     this.pointerNDC.set(
       ((clientX - rect.left) / (rect.width || 1)) * 2 - 1,
@@ -1339,17 +1388,23 @@ export class StudioRoomScene {
     this.yarn.vz += (dz / len) * 1.5 + 0.3;
   }
 
-  // ── Redimensionado (con encuadre para pantallas verticales) ────────────────
+  // ── Redimensionado (con encuadre optimizado para pantallas verticales) ─────
   resize() {
     if (!this.container || this.disposed) return;
     this.width = this.container.clientWidth || window.innerWidth;
     this.height = this.container.clientHeight || window.innerHeight;
     const aspect = this.width / Math.max(1, this.height);
+    this.aspect = aspect;
+    // En retrato abrimos el FOV progresivamente y moderamos la distancia para ver todo el cuarto nítido
+    this.camera.fov = aspect >= 1.25 ? 38 : THREE.MathUtils.clamp(38 + (1.25 - aspect) * 26, 38, 58);
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(this.width, this.height);
-    // En vertical alejamos la cámara para que entre todo el cuarto
-    this.fitScale = aspect >= 1.45 ? 1 : 1 + Math.min(0.95, (1.45 - aspect) * 0.9);
+    this.fitScale = aspect >= 1.45 ? 1 : 1 + Math.min(0.68, (1.45 - aspect) * 0.68);
+    if (this.scene?.fog) {
+      const portraitT = THREE.MathUtils.clamp((1.15 - aspect) / 0.7, 0, 1);
+      this.scene.fog.density = 0.05 - portraitT * 0.018;
+    }
   }
 
   // ── Bucle ──────────────────────────────────────────────────────────────────
@@ -1397,23 +1452,27 @@ export class StudioRoomScene {
       tl = this.transitionTarget.focusLook;
     }
     const focused = Boolean(this.transitionTarget);
+    const portraitT = !focused ? THREE.MathUtils.clamp((1.0 - this.aspect) / 0.55, 0, 1) : 0;
     const px = focused || !this.pointerInside ? 0 : this.pointerNDC.x * 0.22;
     const py = focused || !this.pointerInside ? 0 : this.pointerNDC.y * 0.14;
-    const yaw = focused ? 0 : Math.sin(this.drag.yaw) * 2.1;
+    const yaw = focused ? 0 : Math.sin(this.drag.yaw) * (2.1 + portraitT * 0.85);
     const pitch = focused ? 0 : this.drag.pitch * 1.4;
     const breath = this.reducedMotion || focused ? 0 : Math.sin(t * 0.7) * 0.03;
 
-    // Escalado por aspecto relativo al punto de mira
+    // Escalado por aspecto relativo al punto de mira (en móvil desplazamos la vista para despejar el HUD inferior)
     const fit = focused ? 1 : this.fitScale;
+    const fitY = focused ? 1 : 1 + (this.fitScale - 1) * 0.42;
+    const lookY = tl.y - portraitT * 0.24;
     const dx = (tp.x - tl.x) * fit;
-    const dy = (tp.y - tl.y) * fit;
+    const dy = (tp.y - tl.y) * fitY;
     const dz = (tp.z - tl.z) * fit;
 
     const k = 1 - Math.exp(-dt * (focused ? 5.2 : 3.4));
     this.camPos.x += (tl.x + dx + px + yaw - this.camPos.x) * k;
-    this.camPos.y += (tl.y + dy + py + pitch + breath - this.camPos.y) * k;
+    this.camPos.y += (lookY + dy + py + pitch + breath - this.camPos.y) * k;
     this.camPos.z += (tl.z + dz - Math.abs(yaw) * 0.22 - this.camPos.z) * k;
-    this.camLook.lerp(tl, k);
+    this.tmpV.set(tl.x, lookY, tl.z);
+    this.camLook.lerp(this.tmpV, k);
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
   }
@@ -1564,6 +1623,11 @@ export class StudioRoomScene {
   projectAnchors() {
     if (!this.onUpdateAnchors) return;
     const coords = {};
+    const isNarrow = this.width < 640;
+    const padX = isNarrow ? 58 : 24;
+    const topPad = isNarrow ? 72 : 24;
+    const botPad = isNarrow ? Math.min(255, this.height * 0.34) : 24;
+
     for (const hs of STUDIO_HOTSPOTS) {
       if (!hs.pin) continue;
       if (hs.dynamicAnchor && this.catHead) {
@@ -1573,10 +1637,14 @@ export class StudioRoomScene {
         this.tmpV2.copy(hs.anchor);
       }
       this.tmpV2.project(this.camera);
+      const rawX = (this.tmpV2.x * 0.5 + 0.5) * this.width;
+      const rawY = (-this.tmpV2.y * 0.5 + 0.5) * this.height;
+      const inFront = this.tmpV2.z < 1;
+      const inView = rawX > -28 && rawX < this.width + 28 && rawY > -28 && rawY < this.height + 28;
       coords[hs.id] = {
-        x: (this.tmpV2.x * 0.5 + 0.5) * this.width,
-        y: (-this.tmpV2.y * 0.5 + 0.5) * this.height,
-        visible: this.tmpV2.z < 1,
+        x: isNarrow ? THREE.MathUtils.clamp(rawX, padX, Math.max(padX, this.width - padX)) : rawX,
+        y: isNarrow ? THREE.MathUtils.clamp(rawY, topPad, Math.max(topPad, this.height - botPad)) : rawY,
+        visible: inFront && inView,
       };
     }
     this.onUpdateAnchors(coords);

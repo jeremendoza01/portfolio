@@ -83,7 +83,7 @@ export default function ContactSection({ onToast }) {
       id="contacto"
       ref={secRef}
       data-state="6"
-      className="relative mx-auto flex min-h-screen max-w-[1440px] flex-col px-[var(--pad)] pb-24 pt-[clamp(90px,13vh,150px)] lg:pb-10"
+      className="relative mx-auto flex min-h-dvh max-w-[1440px] flex-col px-[var(--pad)] pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[clamp(64px,10vh,150px)] lg:pb-10"
     >
       <div
         data-reveal
@@ -103,7 +103,7 @@ export default function ContactSection({ onToast }) {
 
       <h3
         aria-label="¿Construimos algo juntos?"
-        className="mb-12 max-w-[12ch] font-display text-[clamp(44px,9.2vw,154px)] font-bold leading-[0.92] tracking-[-0.04em] md:font-normal"
+        className="mb-9 max-w-[12ch] font-display text-[clamp(34px,10vw,154px)] font-bold leading-[0.94] tracking-[-0.04em] sm:mb-12 md:font-normal"
       >
         {WORDS.map((word, wi) => (
           <span key={wi} className="inline-block whitespace-nowrap" aria-hidden="true">
@@ -131,13 +131,13 @@ export default function ContactSection({ onToast }) {
         onClick={copyMail}
         data-cursor="copiar"
         style={copied ? { background: 'var(--acc)', color: '#000', borderColor: 'var(--acc)' } : undefined}
-        className="inline-flex max-w-full items-center gap-4 self-start rounded-full border border-white/15 px-5 py-3.5 font-mono text-[15px] transition-colors hover:border-[var(--acc)] hover:text-[var(--acc)] sm:px-7 sm:py-4 sm:text-[clamp(18px,2.5vw,32px)]"
+        className="inline-flex max-w-full items-center gap-2.5 self-start rounded-full border border-white/15 px-4 py-3 font-mono text-[13px] transition-colors hover:border-[var(--acc)] hover:text-[var(--acc)] sm:gap-4 sm:px-7 sm:py-4 sm:text-[clamp(18px,2.5vw,32px)]"
       >
         <span className="truncate">mjeremiasadriel@gmail.com</span>
-        <i className={`bx ${copied ? 'bx-check' : 'bx-copy'}`} />
+        <i className={`bx shrink-0 ${copied ? 'bx-check' : 'bx-copy'}`} />
       </button>
 
-      <div className="mt-7 flex flex-wrap gap-3">
+      <div className="mt-6 flex flex-wrap gap-2.5 sm:mt-7 sm:gap-3">
         {[
           { href: 'https://linkedin.com/in/jeremendoza01/', icon: 'bxl-linkedin', label: 'LinkedIn', cursor: 'linkedin' },
           { href: 'https://github.com/jeremendoza01', icon: 'bxl-github', label: 'GitHub', cursor: 'github' },
@@ -152,15 +152,15 @@ export default function ContactSection({ onToast }) {
             target={s.download ? undefined : '_blank'}
             rel={s.download ? undefined : 'noopener noreferrer'}
             data-cursor={s.cursor}
-            className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-[#111116] px-5 py-3.5 font-semibold transition-colors hover:bg-[#ecebe6] hover:text-black"
+            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#111116] px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-[#ecebe6] hover:text-black sm:gap-2.5 sm:px-5 sm:py-3.5 sm:text-base"
           >
-            <i className={`bx ${s.icon} text-[22px]`} />
+            <i className={`bx ${s.icon} text-[20px] sm:text-[22px]`} />
             <span>{s.label}</span>
           </a>
         ))}
       </div>
 
-      <footer className="mt-auto flex flex-wrap justify-between gap-3.5 pt-20 font-mono text-xs text-[#8d8d97]">
+      <footer className="mt-auto flex flex-wrap justify-between gap-3 pt-14 font-mono text-xs text-[#8d8d97] sm:gap-3.5 sm:pt-20">
         <span>© {new Date().getFullYear()} Jeremías Mendoza · hecho con React + Tailwind CSS</span>
         <span className="inline-flex items-center gap-1.5">
           <i className="bx bx-map" /> Villa Mercedes · <b className="font-medium text-[#ecebe6]">{clock}</b>

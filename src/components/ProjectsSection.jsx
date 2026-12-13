@@ -142,7 +142,7 @@ export default function ProjectsSection({ repos, onToast }) {
   }, [lang]);
 
   return (
-    <section id="proyectos" data-state="2" className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(90px,13vh,150px)]">
+    <section id="proyectos" data-state="2" className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(64px,10vh,150px)]">
       <div
         data-reveal
         className="mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
@@ -158,11 +158,11 @@ export default function ProjectsSection({ repos, onToast }) {
           target="_blank"
           rel="noopener noreferrer"
           data-cursor="github"
-          className="inline-flex w-full items-center gap-1.5 font-mono text-xs text-[#8d8d97] transition-colors hover:text-[var(--acc)] md:ml-auto md:w-auto"
+          className="inline-flex w-full min-w-0 items-center gap-1.5 font-mono text-xs text-[#8d8d97] transition-colors hover:text-[var(--acc)] md:ml-auto md:w-auto"
         >
-          <i className="bx bxl-github text-base" />
-          <span>github.com/jeremendoza01?tab=repositories</span>
-          <i className="bx bx-link-external text-sm" />
+          <i className="bx bxl-github shrink-0 text-base" />
+          <span className="truncate">github.com/jeremendoza01?tab=repositories</span>
+          <i className="bx bx-link-external shrink-0 text-sm" />
         </a>
       </div>
 
@@ -170,7 +170,7 @@ export default function ProjectsSection({ repos, onToast }) {
       <div className="grid grid-cols-1 gap-[18px] md:grid-cols-2 lg:grid-cols-3">
         {/* P-01 To-Do List v5 (Task Tracker) */}
         <TiltCard className="md:col-span-2">
-          <div className="pvis-grid grid h-[230px] grid-cols-1 items-center gap-4 overflow-hidden border-b border-white/10 p-5 sm:grid-cols-[1.15fr_1fr] sm:p-6">
+          <div className="pvis-grid grid min-h-[210px] grid-cols-1 items-center gap-4 overflow-hidden border-b border-white/10 p-4 sm:h-[230px] sm:grid-cols-[1.15fr_1fr] sm:p-6">
             <ul className="grid gap-2.5 font-mono text-[12.5px]">
               {[
                 'Proyectos → Épicas → Historias → Tareas',
@@ -210,8 +210,8 @@ export default function ProjectsSection({ repos, onToast }) {
               ))}
             </div>
           </div>
-          <div className="flex flex-1 flex-col p-6">
-            <div className="flex items-center justify-between gap-2 font-mono text-[11.5px] text-[#8d8d97]">
+          <div className="flex flex-1 flex-col p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11.5px] text-[#8d8d97]">
               <span style={{ color: 'var(--acc)' }}>P-01 · To-Do-List-v5</span>
               <span>Programación Web · UNViMe</span>
             </div>
@@ -257,7 +257,7 @@ export default function ProjectsSection({ repos, onToast }) {
 
         {/* P-02 Simulador de Autómatas UNViMe */}
         <TiltCard>
-          <div className="pvis-grid relative h-[230px] overflow-hidden border-b border-white/10">
+          <div className="pvis-grid relative h-[195px] overflow-hidden border-b border-white/10 sm:h-[230px]">
             <svg viewBox="0 0 300 180" className="block h-full w-full" aria-hidden="true">
               <defs>
                 <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -339,7 +339,7 @@ export default function ProjectsSection({ repos, onToast }) {
 
         {/* P-03 Simbiosis Geo */}
         <TiltCard>
-          <div className="pvis-grid relative h-[230px] overflow-hidden border-b border-white/10">
+          <div className="pvis-grid relative h-[195px] overflow-hidden border-b border-white/10 sm:h-[230px]">
             <TopoSvg />
             <span className="absolute bottom-3 left-3.5 rounded-md bg-[#0a0a0c]/80 px-2 py-0.5 font-mono text-[10.5px] text-[#8d8d97]">
               33°40′S · 65°27′O
@@ -392,7 +392,7 @@ export default function ProjectsSection({ repos, onToast }) {
 
         {/* P-04 TP3: Ordenamiento y Estructuras sobre 100 Millones de Datos */}
         <TiltCard className="md:col-span-2">
-          <div className="pvis-grid grid h-[230px] grid-cols-1 items-center gap-4 overflow-hidden border-b border-white/10 p-5 sm:grid-cols-[1.15fr_1fr] sm:p-6">
+          <div className="pvis-grid grid min-h-[210px] grid-cols-1 items-center gap-4 overflow-hidden border-b border-white/10 p-4 sm:h-[230px] sm:grid-cols-[1.15fr_1fr] sm:p-6">
             <div className="grid gap-2.5 font-mono text-[12px]">
               {[
                 { name: 'Counting Sort · 100M', comp: 'O(n + k)', w: '92%', acc: true },
@@ -487,7 +487,7 @@ export default function ProjectsSection({ repos, onToast }) {
 
         {/* P-05 Sistema de Trabajadores */}
         <TiltCard>
-          <div className="pvis-grid flex h-[230px] flex-col justify-end gap-3.5 overflow-hidden border-b border-white/10 p-5">
+          <div className="pvis-grid flex h-[195px] flex-col justify-end gap-3.5 overflow-hidden border-b border-white/10 p-5 sm:h-[230px]">
             <div className="flex h-[140px] items-end gap-2">
               {[
                 { h: '40%', d: '-0.2s' },
@@ -554,9 +554,9 @@ export default function ProjectsSection({ repos, onToast }) {
 
         {/* P-06 Perritos Aleatorios */}
         <TiltCard>
-          <div className="pvis-grid relative grid h-[230px] place-items-center overflow-hidden border-b border-white/10">
+          <div className="pvis-grid relative grid h-[195px] place-items-center overflow-hidden border-b border-white/10 sm:h-[230px]">
             <pre
-              className={`font-mono text-xs leading-7 text-[#8d8d97] transition-opacity duration-300 ${
+              className={`max-w-full overflow-hidden px-3 font-mono text-[11px] leading-6 text-[#8d8d97] transition-opacity duration-300 sm:text-xs sm:leading-7 ${
                 dogLoaded ? 'opacity-0' : 'opacity-100'
               }`}
             >
@@ -679,10 +679,10 @@ export default function ProjectsSection({ repos, onToast }) {
       </div>
 
       {/* Archivo completo de repositorios de GitHub con link directo en cada uno */}
-      <div className="mt-20">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <h3 className="font-mono text-[15px] font-medium">
+      <div className="mt-14 sm:mt-20">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:gap-3">
+            <h3 className="max-w-full break-all font-mono text-[13px] font-medium sm:break-normal sm:text-[15px]">
               <span style={{ color: 'var(--acc)' }}>$</span> ls ~/github/jeremendoza01 --sort=updated
             </h3>
             <a
@@ -736,7 +736,7 @@ export default function ProjectsSection({ repos, onToast }) {
             <div
               key={r.name}
               style={{ animationDelay: `${i * 30}ms` }}
-              className="arow group grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-b border-white/10 px-3 py-4 transition-colors hover:bg-white/[0.03] md:grid-cols-[90px_1.25fr_130px_2fr_auto] md:gap-4"
+              className="arow group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 border-b border-white/10 px-2 py-3.5 transition-colors hover:bg-white/[0.03] sm:gap-x-3 sm:px-3 sm:py-4 md:grid-cols-[90px_1.25fr_130px_2fr_auto] md:gap-4"
             >
               <span className="col-start-1 row-start-2 font-mono text-xs text-[#8d8d97] md:row-start-1">{r.date}</span>
               <a
@@ -744,10 +744,10 @@ export default function ProjectsSection({ repos, onToast }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 data-cursor="código"
-                className="inline-flex items-center gap-1.5 font-bold transition-all group-hover:translate-x-1 group-hover:text-[var(--acc)]"
+                className="inline-flex min-w-0 items-center gap-1.5 font-bold transition-all group-hover:translate-x-1 group-hover:text-[var(--acc)]"
               >
-                <span>{r.name}</span>
-                <i className="bx bx-link-external text-xs opacity-0 transition-opacity group-hover:opacity-100" />
+                <span className="truncate">{r.name}</span>
+                <i className="bx bx-link-external shrink-0 text-xs opacity-0 transition-opacity group-hover:opacity-100" />
               </a>
               <span className="hidden items-center gap-2 font-mono text-xs text-[#8d8d97] md:flex">
                 <i className="h-2.5 w-2.5 rounded-full" style={{ background: LANG_COLORS[r.language] || '#888' }} />
@@ -800,11 +800,14 @@ export default function ProjectsSection({ repos, onToast }) {
             target="_blank"
             rel="noopener noreferrer"
             data-cursor="github"
-            className="btn-sweep btn-sweep-ghost inline-flex items-center gap-2 rounded-full border border-white/15 px-6 py-3 font-mono text-xs font-semibold text-[#8d8d97]"
+            className="btn-sweep btn-sweep-ghost inline-flex max-w-full items-center gap-2 rounded-full border border-white/15 px-4 py-3 font-mono text-xs font-semibold text-[#8d8d97] sm:px-6"
           >
-            <i className="bx bxl-github text-base" />
-            <span>abrir github.com/jeremendoza01?tab=repositories</span>
-            <i className="bx bx-right-top-arrow-circle text-base" />
+            <i className="bx bxl-github shrink-0 text-base" />
+            <span className="truncate">
+              <span className="sm:hidden">github.com/jeremendoza01</span>
+              <span className="hidden sm:inline">abrir github.com/jeremendoza01?tab=repositories</span>
+            </span>
+            <i className="bx bx-right-top-arrow-circle shrink-0 text-base" />
           </a>
         </div>
       </div>

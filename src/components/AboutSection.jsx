@@ -53,7 +53,7 @@ export default function AboutSection({ repoTotal }) {
   }, []);
 
   return (
-    <section id="sobre-mi" data-state="1" className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(90px,13vh,150px)]">
+    <section id="sobre-mi" data-state="1" className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(64px,10vh,150px)]">
       <div
         data-reveal
         className="mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
@@ -104,7 +104,7 @@ export default function AboutSection({ repoTotal }) {
               <div
                 key={s.lbl}
                 data-cursor="hover"
-                className={`flex flex-col gap-1.5 border-white/10 p-5 transition-colors hover:bg-white/[0.04] ${
+                className={`flex flex-col gap-1.5 border-white/10 p-4 transition-colors hover:bg-white/[0.04] sm:p-5 ${
                   idx < 2 ? 'border-b sm:border-b-0' : ''
                 } ${idx % 2 === 0 ? 'border-r' : 'sm:border-r'} ${idx === 3 ? 'sm:border-r-0' : ''}`}
               >
@@ -130,7 +130,7 @@ export default function AboutSection({ repoTotal }) {
               {EXPERIENCE.map((e) => (
                 <article
                   key={e.company}
-                  className="rounded-[18px] border border-white/10 bg-[#111116] p-5 transition-colors hover:border-[rgba(var(--acc-rgb),0.45)]"
+                  className="rounded-[18px] border border-white/10 bg-[#111116] p-4 transition-colors hover:border-[rgba(var(--acc-rgb),0.45)] sm:p-5"
                 >
                   <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
                     <h4 className="font-display text-[19px] font-bold">
@@ -155,7 +155,7 @@ export default function AboutSection({ repoTotal }) {
               background: 'linear-gradient(160deg, #1c1c24 0%, #121218 60%, #0e0e13 100%)',
               boxShadow: '0 30px 60px -10px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .08)',
             }}
-            className="relative -mt-1.5 w-[280px] overflow-hidden rounded-[20px] border border-white/15 px-[22px] pb-5 pt-[26px]"
+            className="relative -mt-1.5 w-full max-w-[280px] overflow-hidden rounded-[20px] border border-white/15 px-[22px] pb-5 pt-[26px]"
           >
             <span className="absolute left-1/2 top-[9px] -ml-[23px] h-[9px] w-[46px] rounded-full border border-white/15 bg-[#0a0a0c]" />
             <div className="badge-holo pointer-events-none absolute inset-0" />

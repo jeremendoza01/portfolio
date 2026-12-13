@@ -256,9 +256,9 @@ wa ${link('https://wa.me/542664001759', '+54 266 400-1759')}`,
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[960] grid place-items-center bg-[#050507]/65 p-5 backdrop-blur-sm"
+      className="fixed inset-0 z-[960] grid place-items-center bg-[#050507]/65 p-3 backdrop-blur-sm sm:p-5"
     >
-      <div className="flex h-[min(560px,80vh)] w-[min(820px,100%)] flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0c0c0f]/95 shadow-[0_40px_100px_rgba(0,0,0,0.75)]">
+      <div className="flex h-[min(560px,82dvh)] w-[min(820px,100%)] flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0c0c0f]/95 shadow-[0_40px_100px_rgba(0,0,0,0.75)]">
         <div className="flex items-center justify-between border-b border-white/10 px-3.5 py-3 text-xs text-[#8d8d97]">
           <span className="flex gap-1.5">
             <i className="h-3 w-3 rounded-full bg-[#ff5f57]" />
@@ -271,7 +271,7 @@ wa ${link('https://wa.me/542664001759', '+54 266 400-1759')}`,
           </button>
         </div>
 
-        <div ref={bodyRef} className="flex-1 overflow-y-auto whitespace-pre-wrap break-words px-5 pb-2 pt-4 font-mono text-[13.5px] leading-relaxed">
+        <div ref={bodyRef} className="flex-1 overflow-y-auto whitespace-pre-wrap break-words px-3.5 pb-2 pt-3 font-mono text-[12.5px] leading-relaxed sm:px-5 sm:pt-4 sm:text-[13.5px]">
           {lines.map((l, idx) => (
             <div key={idx} className={l.cls} dangerouslySetInnerHTML={{ __html: l.html }} />
           ))}
@@ -284,10 +284,13 @@ wa ${link('https://wa.me/542664001759', '+54 266 400-1759')}`,
             setVal('');
           }}
           autoComplete="off"
-          className="flex items-center gap-2.5 px-5 pb-4 pt-3 font-mono text-[13.5px]"
+          className="flex items-center gap-2 px-3.5 pb-3.5 pt-2.5 font-mono text-[13px] sm:gap-2.5 sm:px-5 sm:pb-4 sm:pt-3 sm:text-[13.5px]"
         >
           <label htmlFor="term-in" className="whitespace-nowrap">
-            <span style={{ color: 'var(--acc)' }}>jere@portfolio</span>:<span className="text-[#5ce1ff]">~</span>$
+            <span style={{ color: 'var(--acc)' }}>
+              jere<span className="hidden sm:inline">@portfolio</span>
+            </span>
+            :<span className="text-[#5ce1ff]">~</span>$
           </label>
           <input
             id="term-in"
@@ -316,7 +319,7 @@ wa ${link('https://wa.me/542664001759', '+54 266 400-1759')}`,
             spellCheck={false}
             autoCapitalize="off"
             style={{ caretColor: 'var(--acc)' }}
-            className="min-w-0 flex-1 bg-transparent text-[#ecebe6] outline-none"
+            className="min-w-0 flex-1 bg-transparent text-[16px] text-[#ecebe6] outline-none sm:text-[13.5px]"
           />
         </form>
       </div>

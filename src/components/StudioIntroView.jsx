@@ -3,10 +3,10 @@ import { audioRig } from '../audio/audioRig';
 import { ALBUMS, ARTIST } from '../data/music';
 
 const PIN_ITEMS = [
-  { id: 'pc', code: '01', label: 'Proyectos & Código', sub: 'Bajar al portfolio', primary: true },
-  { id: 'audio', code: '02', label: 'Audio Lab 3D', sub: 'Cimática & guitarras', primary: true },
-  { id: 'music', code: '03', label: 'Música · JAM JDK', sub: 'Discos & Spotify', primary: false },
-  { id: 'chimuelo', code: '04', label: 'Chimuelo', sub: 'Acariciar 🐾', primary: false },
+  { id: 'pc', code: '01', label: 'Proyectos & Código', shortLabel: 'Proyectos', sub: 'Bajar al portfolio', primary: true },
+  { id: 'audio', code: '02', label: 'Audio Lab 3D', shortLabel: 'Audio Lab', sub: 'Ondas & Beat Maker', primary: true },
+  { id: 'music', code: '03', label: 'Música · JAM JDK', shortLabel: 'Música', sub: 'Discos & Spotify', primary: false },
+  { id: 'chimuelo', code: '04', label: 'Chimuelo', shortLabel: 'Chimuelo', sub: 'Acariciar 🐾', primary: false },
 ];
 
 export default function StudioIntroView({
@@ -145,15 +145,17 @@ export default function StudioIntroView({
 
       const onResize = () => scene.resize();
       window.addEventListener('resize', onResize);
+      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+      ro?.observe(mount);
 
       const isUi = (t) => Boolean(t?.closest('button, a, [data-studio-ui]'));
       const onMove = (e) => {
         if (isUi(e.target)) return;
-        scene.handlePointerMove(e.clientX, e.clientY, mount.getBoundingClientRect());
+        scene.handlePointerMove(e.clientX, e.clientY, mount.getBoundingClientRect(), e.pointerType);
       };
       const onDown = (e) => {
         if (isUi(e.target)) return;
-        scene.handlePointerDown(e.clientX, e.clientY);
+        scene.handlePointerDown(e.clientX, e.clientY, e.pointerType);
       };
       const onUp = (e) => {
         if (isUi(e.target)) {
@@ -162,19 +164,23 @@ export default function StudioIntroView({
         }
         scene.handlePointerUp(e.clientX, e.clientY, mount.getBoundingClientRect());
       };
+      const onCancel = () => scene.handlePointerCancel();
       const onLeave = () => scene.handlePointerLeave();
 
       mount.addEventListener('pointermove', onMove, { passive: true });
       mount.addEventListener('pointerdown', onDown);
       mount.addEventListener('pointerleave', onLeave);
       window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onCancel);
 
       cleanup = () => {
+        ro?.disconnect();
         window.removeEventListener('resize', onResize);
         mount.removeEventListener('pointermove', onMove);
         mount.removeEventListener('pointerdown', onDown);
         mount.removeEventListener('pointerleave', onLeave);
         window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
         scene.dispose();
         sceneRef.current = null;
       };
@@ -192,12 +198,12 @@ export default function StudioIntroView({
       id="inicio"
       data-state="0"
       ref={sectionRef}
-      className={`relative h-svh min-h-[620px] w-full select-none overflow-hidden bg-[#06070a] transition-opacity duration-500 ${
+      className={`relative h-dvh min-h-[580px] w-full select-none overflow-hidden bg-[#06070a] transition-opacity duration-500 ${
         leavingToLab ? 'opacity-0' : 'opacity-100'
       }`}
     >
-      {/* Escena Three.js del Estudio */}
-      <div ref={mountRef} className="absolute inset-0 z-[1] cursor-grab active:cursor-grabbing" />
+      {/* Escena Three.js del Estudio (pan-y deja scrollear la página en vertical sin trabarse en móvil) */}
+      <div ref={mountRef} className="absolute inset-0 z-[1] touch-pan-y cursor-grab active:cursor-grabbing" />
 
       {/* Viñeta cinematográfica + scrim inferior para legibilidad del pie */}
       <div
@@ -229,7 +235,7 @@ export default function StudioIntroView({
                 onPointerEnter={() => setHovered({ id: item.id, label: item.label })}
                 onPointerLeave={() => setHovered({ id: null, label: '' })}
                 onClick={() => triggerHotspot(item.id, { fromPin: true })}
-                className={`pointer-events-auto flex items-center gap-2 rounded-full border px-3 py-1.5 font-mono text-[11px] backdrop-blur-md transition-all duration-300 ${
+                className={`pointer-events-auto flex items-center gap-1.5 rounded-full border px-2 py-1 font-mono text-[10px] backdrop-blur-md transition-all duration-300 sm:gap-2 sm:px-3 sm:py-1.5 sm:text-[11px] ${
                   active
                     ? 'scale-105 border-[var(--acc)] bg-[#0c0e14]/95 text-[#ecebe6] shadow-[0_8px_28px_rgba(0,0,0,0.7)]'
                     : item.primary
@@ -238,7 +244,7 @@ export default function StudioIntroView({
                 }`}
               >
                 <span
-                  className="grid h-4 w-4 place-items-center rounded-full text-[9px] font-bold"
+                  className="grid h-4 w-4 place-items-center rounded-full text-[8.5px] font-bold sm:text-[9px]"
                   style={
                     active || item.primary
                       ? { background: 'var(--acc)', color: '#000' }
@@ -247,8 +253,9 @@ export default function StudioIntroView({
                 >
                   {item.code}
                 </span>
-                <span className="whitespace-nowrap font-medium">{item.label}</span>
-                <span className="hidden whitespace-nowrap border-l border-white/10 pl-2 text-[10px] text-[#8d8d97] sm:inline">
+                <span className="whitespace-nowrap font-medium sm:hidden">{item.shortLabel}</span>
+                <span className="hidden whitespace-nowrap font-medium sm:inline">{item.label}</span>
+                <span className="hidden whitespace-nowrap border-l border-white/10 pl-2 text-[10px] text-[#8d8d97] md:inline">
                   {item.sub}
                 </span>
               </button>
@@ -277,29 +284,32 @@ export default function StudioIntroView({
       {/* PIE HUD: Identidad + Accesos rápidos + Scroll */}
       <footer
         data-studio-ui
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-[4] flex flex-wrap items-end justify-between gap-4 px-[var(--pad)] pb-16 pt-10 lg:pb-6"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[4] flex flex-wrap items-end justify-between gap-2.5 px-[var(--pad)] pb-[calc(4.75rem+env(safe-area-inset-bottom))] pt-8 sm:gap-4 sm:pb-20 lg:pb-6"
       >
         <div className="max-w-lg">
-          <p className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-[#9a9daa]">
-            <span style={{ color: 'var(--acc)' }}>●</span> Jeremías Mendoza · Dev Full Stack &amp; Productor ({ARTIST.name})
+          <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[#9a9daa] sm:text-[10.5px] sm:tracking-[0.16em]">
+            <span style={{ color: 'var(--acc)' }}>●</span> Jeremías Mendoza · Dev Full Stack &amp; {ARTIST.name}
           </p>
-          <h1 className="mt-1 font-display text-[clamp(24px,2.9vw,38px)] font-extrabold leading-[1.06] tracking-[-0.025em] text-[#ecebe6]">
+          <h1 className="mt-0.5 font-display text-[clamp(22px,6vw,38px)] font-extrabold leading-[1.06] tracking-[-0.025em] text-[#ecebe6] sm:mt-1">
             Bienvenido a mi estudio.
           </h1>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-[#a0a3b1]">
-            Arrastrá para mirar el cuarto o tocá las <b className="font-medium text-[#ecebe6]">guitarras</b>, los{' '}
-            <b className="font-medium text-[#ecebe6]">pósters</b>, los{' '}
-            <b className="font-medium text-[#ecebe6]">discos</b> o acariciá a{' '}
-            <b className="font-medium text-[#ecebe6]">Chimuelo</b>.
+          <p className="mt-1 text-[12px] leading-relaxed text-[#a0a3b1] sm:mt-1.5 sm:text-[13px]">
+            <span className="sm:hidden">Deslizá en horizontal para mirar o tocá los objetos y a Chimuelo.</span>
+            <span className="hidden sm:inline">
+              Arrastrá para mirar el cuarto o tocá las <b className="font-medium text-[#ecebe6]">guitarras</b>, los{' '}
+              <b className="font-medium text-[#ecebe6]">pósters</b>, los{' '}
+              <b className="font-medium text-[#ecebe6]">discos</b> o acariciá a{' '}
+              <b className="font-medium text-[#ecebe6]">Chimuelo</b>.
+            </span>
           </p>
         </div>
 
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2 font-mono text-[11px]">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 font-mono text-[10.5px] sm:gap-2 sm:text-[11px]">
           <button
             type="button"
             onClick={() => triggerHotspot('audio')}
             data-cursor="audio lab"
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0b0d13]/85 px-3.5 py-2 text-[#ecebe6] backdrop-blur-md transition-colors hover:border-[var(--acc)] hover:text-[var(--acc)]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0b0d13]/85 px-3 py-1.5 text-[#ecebe6] backdrop-blur-md transition-colors hover:border-[var(--acc)] hover:text-[var(--acc)] sm:px-3.5 sm:py-2"
           >
             <i className="bx bx-pulse text-xs" style={{ color: 'var(--acc)' }} />
             <span>Audio Lab 3D</span>
@@ -309,7 +319,7 @@ export default function StudioIntroView({
             type="button"
             onClick={() => onScrollToSection?.('musica')}
             data-cursor="música"
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#0b0d13]/85 px-3.5 py-2 text-[#c8cad4] backdrop-blur-md transition-colors hover:border-[#1ed760] hover:text-[#1ed760]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#0b0d13]/85 px-3 py-1.5 text-[#c8cad4] backdrop-blur-md transition-colors hover:border-[#1ed760] hover:text-[#1ed760] sm:px-3.5 sm:py-2"
           >
             <i className="bx bxl-spotify text-xs text-[#1ed760]" />
             <span>JAM JDK</span>
@@ -318,9 +328,10 @@ export default function StudioIntroView({
           <a
             href="#sobre-mi"
             data-cursor="bajar"
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0b0d13]/85 px-3.5 py-2 font-semibold text-[#ecebe6] backdrop-blur-md transition-colors hover:border-[var(--acc)] hover:text-[var(--acc)]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0b0d13]/85 px-3 py-1.5 font-semibold text-[#ecebe6] backdrop-blur-md transition-colors hover:border-[var(--acc)] hover:text-[var(--acc)] sm:px-3.5 sm:py-2"
           >
-            <span>Explorar portfolio</span>
+            <span className="sm:hidden">Portfolio</span>
+            <span className="hidden sm:inline">Explorar portfolio</span>
             <i className="bx bx-down-arrow-alt text-sm" style={{ color: 'var(--acc)' }} />
           </a>
         </div>

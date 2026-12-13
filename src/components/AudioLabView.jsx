@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioRig } from '../audio/audioRig';
 
 const CAM_OPTS = [
-  { id: 'isometric', code: '01', label: 'Isométrica' },
-  { id: 'zenith', code: '02', label: 'Cenital' },
-  { id: 'low', code: '03', label: 'Rasante' },
-  { id: 'orbital', code: '04', label: 'Orbital' },
+  { id: 'isometric', code: '01', label: 'Isométrica', short: 'Iso' },
+  { id: 'zenith', code: '02', label: 'Cenital', short: 'Cen' },
+  { id: 'low', code: '03', label: 'Rasante', short: 'Ras' },
+  { id: 'orbital', code: '04', label: 'Orbital', short: 'Orb' },
 ];
 
 const ANIM_MODES = [
@@ -125,6 +125,7 @@ export default function AudioLabView({
     if (!mount) return undefined;
 
     let cancelled = false;
+    let ro = null;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
 
     import('../three/CymaticAudioScene').then(({ CymaticAudioScene }) => {
@@ -141,10 +142,16 @@ export default function AudioLabView({
       scene.setTelemetryGetter(() => audioRig.getTelemetry());
       scene.setWaveGetter(() => audioRig.wave());
       sceneRef.current = scene;
+
+      if (typeof ResizeObserver !== 'undefined') {
+        ro = new ResizeObserver(() => scene.resize());
+        ro.observe(mount);
+      }
     });
 
     return () => {
       cancelled = true;
+      ro?.disconnect();
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
@@ -304,10 +311,10 @@ export default function AudioLabView({
         const file = e.dataTransfer?.files?.[0];
         if (file) handleFile(file);
       }}
-      className="relative h-screen w-full overflow-hidden bg-[#06070a] text-[#ecebe6] select-none"
+      className="relative h-dvh w-full overflow-hidden bg-[#06070a] text-[#ecebe6] select-none"
     >
-      {/* Canvas 3D */}
-      <div ref={mountRef} className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing" />
+      {/* Canvas 3D (touch-none habilita orbitar y pinch-to-zoom sin arrastrar la pantalla) */}
+      <div ref={mountRef} className="absolute inset-0 h-full w-full touch-none cursor-grab active:cursor-grabbing" />
 
       {/* Dropzone visual al arrastrar MP3/WAV */}
       {dragOver && (
@@ -325,14 +332,14 @@ export default function AudioLabView({
 
       {/* HUD Superior limpio: Navegación · Modos Físicos · Controles de Escena */}
       {!cineMode ? (
-        <header className="pointer-events-none absolute left-0 right-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-6">
-          <div className="pointer-events-auto flex items-center gap-2">
+        <header className="pointer-events-none absolute left-0 right-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:pt-4">
+          <div className="pointer-events-auto order-1 flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={onBackToStudio}
-              className="rounded-full border border-white/12 bg-[#0b0d13]/80 px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white/85 backdrop-blur-md transition hover:border-[var(--acc)] hover:text-[var(--acc)]"
+              className="rounded-full border border-white/12 bg-[#0b0d13]/85 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-white/85 backdrop-blur-md transition hover:border-[var(--acc)] hover:text-[var(--acc)] sm:px-3.5 sm:text-[11px] sm:tracking-[0.14em]"
             >
-              ← Estudio 3D
+              ← Estudio<span className="hidden sm:inline"> 3D</span>
             </button>
             <button
               type="button"
@@ -343,34 +350,37 @@ export default function AudioLabView({
             </button>
           </div>
 
-          {/* 4 Modos Experimentales centrados */}
-          <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/12 bg-[#0b0d13]/82 p-1 backdrop-blur-md">
-            {ANIM_MODES.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => handleSelectAnimMode(m.id)}
-                className={`rounded-full px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.1em] transition ${
-                  animMode === m.id
-                    ? 'bg-[var(--acc)] text-black font-bold'
-                    : 'text-white/65 hover:text-white'
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
+          {/* 4 Modos Experimentales centrados (fila única deslizable en móvil) */}
+          <div className="pointer-events-none order-3 flex w-full justify-center lg:order-2 lg:w-auto">
+            <div className="pointer-events-auto no-scrollbar flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-white/12 bg-[#0b0d13]/85 p-1 backdrop-blur-md sm:gap-1">
+              {ANIM_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => handleSelectAnimMode(m.id)}
+                  className={`whitespace-nowrap rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition sm:px-3 sm:text-[10.5px] sm:tracking-[0.1em] ${
+                    animMode === m.id
+                      ? 'bg-[var(--acc)] font-bold text-black'
+                      : 'text-white/65 hover:text-white'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Color · Modo Cine · Audio */}
-          <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+          <div className="pointer-events-auto order-2 flex items-center gap-1.5 sm:gap-2 lg:order-3">
             {onCycleAccent && (
               <button
                 type="button"
                 onClick={onCycleAccent}
                 title="Cambiar acento quirúrgico"
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#0b0d13]/80 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-white/80 backdrop-blur-md transition hover:border-[var(--acc)]"
+                aria-label="Cambiar color"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#0b0d13]/85 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-white/80 backdrop-blur-md transition hover:border-[var(--acc)] sm:px-3 sm:text-[11px] sm:tracking-[0.12em]"
               >
-                <span className="h-2 w-2 rounded-full" style={{ background: 'var(--acc)' }} />
+                <span className="h-2.5 w-2.5 rounded-full sm:h-2 sm:w-2" style={{ background: 'var(--acc)' }} />
                 <span className="hidden xl:inline">Color</span>
               </button>
             )}
@@ -379,36 +389,38 @@ export default function AudioLabView({
               type="button"
               onClick={toggleCine}
               title="Modo Cinematográfico (tecla C)"
-              className="rounded-full border border-white/12 bg-[#0b0d13]/80 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-white/80 backdrop-blur-md transition hover:border-white/35 hover:text-white"
+              className="rounded-full border border-white/12 bg-[#0b0d13]/85 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-white/80 backdrop-blur-md transition hover:border-white/35 hover:text-white sm:px-3 sm:text-[11px] sm:tracking-[0.12em]"
             >
-              Modo Cine
+              <span className="sm:hidden">Cine</span>
+              <span className="hidden sm:inline">Modo Cine</span>
             </button>
 
             <button
               type="button"
               onClick={onToggleSound}
-              className={`rounded-full border px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] backdrop-blur-md transition ${
+              className={`rounded-full border px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] backdrop-blur-md transition sm:px-3 sm:text-[11px] sm:tracking-[0.12em] ${
                 soundEnabled
                   ? 'border-[var(--acc)] bg-[var(--acc)]/15 text-[var(--acc)]'
-                  : 'border-white/12 bg-[#0b0d13]/80 text-white/70 hover:text-white'
+                  : 'border-white/12 bg-[#0b0d13]/85 text-white/70 hover:text-white'
               }`}
             >
-              {soundEnabled ? 'Audio ON' : 'Audio OFF'}
+              <span className="sm:hidden">{soundEnabled ? 'ON' : 'OFF'}</span>
+              <span className="hidden sm:inline">{soundEnabled ? 'Audio ON' : 'Audio OFF'}</span>
             </button>
           </div>
         </header>
       ) : (
-        <div className="pointer-events-none absolute inset-x-4 top-4 z-30 flex justify-center">
-          <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/12 bg-[#090b10]/76 px-2.5 py-1.5 shadow-2xl backdrop-blur-xl sm:rounded-full">
+        <div className="pointer-events-none absolute inset-x-2.5 top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex justify-center sm:inset-x-4 sm:top-4">
+          <div className="pointer-events-auto flex max-w-full flex-col items-center gap-1.5 rounded-2xl border border-white/12 bg-[#090b10]/82 px-2.5 py-2 shadow-2xl backdrop-blur-xl sm:inline-flex sm:flex-row sm:flex-wrap sm:justify-center sm:rounded-full sm:py-1.5">
             {/* Modelos en Modo Cine */}
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="no-scrollbar flex max-w-full items-center gap-0.5 overflow-x-auto sm:gap-1">
               {ANIM_MODES.map((m) => (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => handleSelectAnimMode(m.id)}
-                  className={`rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] transition ${
-                    animMode === m.id ? 'bg-[var(--acc)] text-black font-bold' : 'text-white/65 hover:text-white'
+                  className={`whitespace-nowrap rounded-full px-2 py-1 font-mono text-[9.5px] uppercase tracking-[0.08em] transition sm:px-2.5 sm:text-[10px] sm:tracking-[0.1em] ${
+                    animMode === m.id ? 'bg-[var(--acc)] font-bold text-black' : 'text-white/65 hover:text-white'
                   }`}
                 >
                   {m.label}
@@ -418,43 +430,47 @@ export default function AudioLabView({
 
             <span className="hidden h-3.5 w-px bg-white/12 sm:block" />
 
-            {/* 4 Vistas integradas en el mismo panel */}
-            <div className="flex flex-wrap items-center gap-1">
+            {/* 4 Vistas + Color + Salir */}
+            <div className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto">
               {CAM_OPTS.map((cam) => (
                 <button
                   key={cam.id}
                   type="button"
                   onClick={() => handleSelectCamera(cam.id)}
-                  className={`rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] transition ${
-                    cameraMode === cam.id ? 'bg-[#ecebe6] text-black font-bold' : 'text-white/60 hover:text-white'
+                  className={`whitespace-nowrap rounded-full px-2 py-1 font-mono text-[9.5px] uppercase tracking-[0.08em] transition sm:px-2.5 sm:text-[10px] sm:tracking-[0.1em] ${
+                    cameraMode === cam.id ? 'bg-[#ecebe6] font-bold text-black' : 'text-white/60 hover:text-white'
                   }`}
                 >
-                  {cam.code} · {cam.label}
+                  <span className="sm:hidden">
+                    {cam.code}·{cam.short}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {cam.code} · {cam.label}
+                  </span>
                 </button>
               ))}
-            </div>
 
-            <span className="hidden h-3.5 w-px bg-white/12 sm:block" />
+              <span className="mx-0.5 h-3.5 w-px shrink-0 bg-white/12" />
 
-            {/* Color + Salir Cine */}
-            <div className="flex items-center gap-1.5">
               {onCycleAccent && (
                 <button
                   type="button"
                   onClick={onCycleAccent}
                   title="Cambiar color"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/5 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-white/80 transition hover:border-[var(--acc)] hover:text-white"
+                  aria-label="Cambiar color"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/12 bg-white/5 px-2 py-1 font-mono text-[9.5px] uppercase tracking-[0.08em] text-white/80 transition hover:border-[var(--acc)] hover:text-white sm:gap-1.5 sm:px-2.5 sm:text-[10px]"
                 >
                   <span className="h-2 w-2 rounded-full" style={{ background: 'var(--acc)' }} />
-                  <span>Color</span>
+                  <span className="hidden sm:inline">Color</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={toggleCine}
-                className="rounded-full border border-white/18 bg-white/10 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-white transition hover:border-white/45"
+                className="shrink-0 whitespace-nowrap rounded-full border border-white/18 bg-white/10 px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.1em] text-white transition hover:border-white/45 sm:px-3 sm:text-[10px] sm:tracking-[0.12em]"
               >
-                Salir (C)
+                <span className="sm:hidden">Salir</span>
+                <span className="hidden sm:inline">Salir (C)</span>
               </button>
             </div>
           </div>
@@ -463,52 +479,34 @@ export default function AudioLabView({
 
       {/* Dock inferior interactivo y colapsable */}
       {!cineMode && (
-        <div className="pointer-events-none absolute bottom-4 left-0 right-0 z-20 flex justify-center px-3 sm:px-6">
-          <div className="pointer-events-auto w-full max-w-5xl rounded-2xl border border-white/10 bg-[#080a0f]/82 p-3 shadow-2xl backdrop-blur-xl sm:p-3.5">
+        <div className="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-0 right-0 z-20 flex justify-center px-2.5 sm:bottom-4 sm:px-6">
+          <div className="pointer-events-auto max-h-[46dvh] w-full max-w-5xl overflow-y-auto rounded-2xl border border-white/10 bg-[#080a0f]/88 p-2.5 shadow-2xl backdrop-blur-xl sm:max-h-none sm:overflow-visible sm:p-3.5">
             {/* Cabecera del dock: Pestañas + 4 Vistas + Colapsar */}
             <div
-              className={`flex flex-wrap items-center justify-between gap-2 ${
-                dockOpen ? 'mb-3 border-b border-white/10 pb-2.5' : ''
+              className={`flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between ${
+                dockOpen ? 'mb-2.5 border-b border-white/10 pb-2 sm:mb-3 sm:pb-2.5' : ''
               }`}
             >
-              <div className="flex flex-wrap items-center gap-1.5">
-                {[
-                  { id: 'beat', label: 'Beat Maker' },
-                  { id: 'source', label: 'Pista & Mic' },
-                ].map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      setTab(t.id);
-                      if (!dockOpen) setDockOpen(true);
-                    }}
-                    className={`rounded-full px-3.5 py-1 font-mono text-[11px] uppercase tracking-[0.12em] transition ${
-                      dockOpen && tab === t.id
-                        ? 'bg-[#ecebe6] text-black font-semibold'
-                        : 'bg-white/5 text-white/70 hover:bg-white/10 hover:text-white'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {/* 4 Vistas: 01 · Isométrica | 02 · Cenital | 03 · Rasante | 04 · Orbital */}
-                <div className="flex flex-wrap items-center gap-1 rounded-full border border-white/10 bg-black/40 p-1">
-                  {CAM_OPTS.map((cam) => (
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  {[
+                    { id: 'beat', label: 'Beat Maker' },
+                    { id: 'source', label: 'Pista & Mic' },
+                  ].map((t) => (
                     <button
-                      key={cam.id}
+                      key={t.id}
                       type="button"
-                      onClick={() => handleSelectCamera(cam.id)}
-                      className={`rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] transition ${
-                        cameraMode === cam.id
-                          ? 'bg-[var(--acc)] text-black font-bold'
-                          : 'text-white/65 hover:bg-white/10 hover:text-white'
+                      onClick={() => {
+                        setTab(t.id);
+                        if (!dockOpen) setDockOpen(true);
+                      }}
+                      className={`whitespace-nowrap rounded-full px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.1em] transition sm:px-3.5 sm:text-[11px] sm:tracking-[0.12em] ${
+                        dockOpen && tab === t.id
+                          ? 'bg-[#ecebe6] font-semibold text-black'
+                          : 'bg-white/5 text-white/70 hover:bg-white/10 hover:text-white'
                       }`}
                     >
-                      {cam.code} · {cam.label}
+                      {t.label}
                     </button>
                   ))}
                 </div>
@@ -517,7 +515,41 @@ export default function AudioLabView({
                   type="button"
                   onClick={() => setDockOpen((v) => !v)}
                   title={dockOpen ? 'Minimizar controles' : 'Expandir controles'}
-                  className="rounded-full border border-white/12 bg-white/5 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-white/70 transition hover:border-white/30 hover:text-white"
+                  className="rounded-full border border-white/12 bg-white/5 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-white/70 transition hover:border-white/30 hover:text-white sm:hidden"
+                >
+                  {dockOpen ? 'Ocultar' : 'Controles'}
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {/* 4 Vistas: 01 · Isométrica | 02 · Cenital | 03 · Rasante | 04 · Orbital */}
+                <div className="no-scrollbar flex w-full items-center gap-1 overflow-x-auto rounded-full border border-white/10 bg-black/40 p-1 sm:w-auto">
+                  {CAM_OPTS.map((cam) => (
+                    <button
+                      key={cam.id}
+                      type="button"
+                      onClick={() => handleSelectCamera(cam.id)}
+                      className={`flex-1 whitespace-nowrap rounded-full px-2 py-1 font-mono text-[9.5px] uppercase tracking-[0.08em] transition sm:flex-none sm:px-2.5 sm:text-[10px] sm:tracking-[0.1em] ${
+                        cameraMode === cam.id
+                          ? 'bg-[var(--acc)] font-bold text-black'
+                          : 'text-white/65 hover:bg-white/10 hover:text-white'
+                      }`}
+                    >
+                      <span className="sm:hidden">
+                        {cam.code} · {cam.short}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {cam.code} · {cam.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setDockOpen((v) => !v)}
+                  title={dockOpen ? 'Minimizar controles' : 'Expandir controles'}
+                  className="hidden rounded-full border border-white/12 bg-white/5 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-white/70 transition hover:border-white/30 hover:text-white sm:inline-flex"
                 >
                   {dockOpen ? 'Ocultar' : 'Controles'}
                 </button>
@@ -526,19 +558,20 @@ export default function AudioLabView({
 
             {/* TAB 1: BEAT MAKER 3x16 */}
             {dockOpen && tab === 'beat' && (
-              <div className="space-y-3">
+              <div className="space-y-2.5 sm:space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="no-scrollbar flex max-w-full items-center gap-1.5 overflow-x-auto sm:flex-wrap sm:gap-2">
                     <button
                       type="button"
                       onClick={() => setBeatPlaying((v) => !v)}
-                      className={`rounded-full px-4 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] transition ${
+                      className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.1em] transition sm:px-4 sm:text-[11px] sm:tracking-[0.12em] ${
                         beatPlaying
                           ? 'bg-[var(--acc)] text-black'
                           : 'bg-white/12 text-white hover:bg-white/20'
                       }`}
                     >
-                      {beatPlaying ? '■ Pausar Beat' : '▶ Reproducir Beat'}
+                      <span className="sm:hidden">{beatPlaying ? '■ Pausar' : '▶ Beat'}</span>
+                      <span className="hidden sm:inline">{beatPlaying ? '■ Pausar Beat' : '▶ Reproducir Beat'}</span>
                     </button>
 
                     {Object.entries(BEAT_PRESETS).map(([key, preset]) => (
@@ -546,7 +579,7 @@ export default function AudioLabView({
                         key={key}
                         type="button"
                         onClick={() => applyPreset(key)}
-                        className="rounded-full border border-white/12 bg-white/5 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-white/75 hover:border-white/30 hover:text-white"
+                        className="shrink-0 whitespace-nowrap rounded-full border border-white/12 bg-white/5 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-white/75 hover:border-white/30 hover:text-white sm:tracking-[0.1em]"
                       >
                         {preset.label}
                       </button>
@@ -554,14 +587,14 @@ export default function AudioLabView({
                     <button
                       type="button"
                       onClick={() => setBeatGrid(emptyGrid())}
-                      className="rounded-full border border-white/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-white/50 hover:text-white"
+                      className="shrink-0 whitespace-nowrap rounded-full border border-white/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-white/50 hover:text-white sm:tracking-[0.1em]"
                     >
                       Limpiar
                     </button>
                   </div>
 
-                  <label className="flex items-center gap-2 font-mono text-[11px] text-white/75">
-                    <span>{beatBpm} BPM</span>
+                  <label className="flex items-center gap-2 font-mono text-[10.5px] text-white/75 sm:text-[11px]">
+                    <span className="w-14">{beatBpm} BPM</span>
                     <input
                       type="range"
                       min={75}
@@ -573,12 +606,17 @@ export default function AudioLabView({
                   </label>
                 </div>
 
+                <div className="flex items-center justify-between font-mono text-[9.5px] text-white/40 sm:hidden">
+                  <span>Tocá los pasos para armar tu ritmo</span>
+                  <span>← deslizá 16 pasos →</span>
+                </div>
+
                 <div className="space-y-1.5 overflow-x-auto pb-1">
                   {beatGrid.map((row, rIdx) => (
-                    <div key={ROW_LABELS[rIdx].name} className="flex min-w-[540px] items-center gap-2">
-                      <div className="w-24 shrink-0 font-mono text-[10px] text-white/70">
+                    <div key={ROW_LABELS[rIdx].name} className="flex min-w-[460px] items-center gap-1.5 sm:min-w-[540px] sm:gap-2">
+                      <div className="w-14 shrink-0 font-mono text-[10px] text-white/70 sm:w-24">
                         <span className="font-semibold text-white">{ROW_LABELS[rIdx].name}</span>{' '}
-                        <span className="text-white/40">· {ROW_LABELS[rIdx].band}</span>
+                        <span className="hidden text-white/40 sm:inline">· {ROW_LABELS[rIdx].band}</span>
                       </div>
                       <div className="grid flex-1 grid-cols-16 gap-1">
                         {row.map((on, cIdx) => {
@@ -590,7 +628,7 @@ export default function AudioLabView({
                               type="button"
                               onClick={() => toggleCell(rIdx, cIdx)}
                               aria-label={`${ROW_LABELS[rIdx].name} paso ${cIdx + 1}`}
-                              className={`h-6 rounded transition ${
+                              className={`h-7 rounded transition sm:h-6 ${
                                 on
                                   ? isCurrent
                                     ? 'bg-white shadow-[0_0_12px_rgba(255,255,255,0.75)]'
@@ -611,10 +649,10 @@ export default function AudioLabView({
               </div>
             )}
 
-            {/* TAB 3: PISTA LOCAL Y MICRÓFONO */}
+            {/* TAB 2: PISTA LOCAL Y MICRÓFONO */}
             {dockOpen && tab === 'source' && (
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -629,7 +667,7 @@ export default function AudioLabView({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-white hover:border-white/40 hover:bg-white/15"
+                    className="rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] text-white hover:border-white/40 hover:bg-white/15 sm:px-4 sm:text-[11px] sm:tracking-[0.12em]"
                   >
                     Cargar MP3 / WAV
                   </button>
@@ -641,28 +679,28 @@ export default function AudioLabView({
                         if (beatPlaying) setBeatPlaying(false);
                         audioRig.toggleTrack();
                       }}
-                      className="rounded-full bg-[var(--acc)] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-black"
+                      className="rounded-full bg-[var(--acc)] px-3.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.1em] text-black sm:text-[11px] sm:tracking-[0.12em]"
                     >
-                      {rigState.trackPlaying ? '■ Pausar Pista' : '▶ Reproducir Pista'}
+                      {rigState.trackPlaying ? '■ Pausar' : '▶ Reproducir'}
                     </button>
                   )}
 
                   <button
                     type="button"
                     onClick={handleToggleMic}
-                    className={`rounded-full border px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] transition ${
+                    className={`rounded-full border px-3.5 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] transition sm:px-4 sm:text-[11px] sm:tracking-[0.12em] ${
                       rigState.micActive
                         ? 'border-rose-400 bg-rose-500/20 text-rose-200'
                         : 'border-white/15 bg-white/5 text-white/75 hover:border-white/35 hover:text-white'
                     }`}
                   >
-                    {rigState.micActive ? '● Micrófono Activo' : 'Usar Micrófono'}
+                    {rigState.micActive ? '● Mic Activo' : 'Usar Micrófono'}
                   </button>
                 </div>
 
                 {rigState.trackName ? (
-                  <div className="flex flex-1 items-center gap-3 sm:max-w-md">
-                    <span className="max-w-[140px] truncate font-mono text-[11px] text-white/80">
+                  <div className="flex flex-1 items-center gap-2.5 sm:max-w-md sm:gap-3">
+                    <span className="max-w-[110px] truncate font-mono text-[10.5px] text-white/80 sm:max-w-[140px] sm:text-[11px]">
                       {rigState.trackName}
                     </span>
                     <input
@@ -674,13 +712,13 @@ export default function AudioLabView({
                       onChange={(e) => audioRig.seekTrack(Number(e.target.value))}
                       className="h-1.5 flex-1 accent-[var(--acc)]"
                     />
-                    <span className="font-mono text-[10px] text-white/60">
+                    <span className="shrink-0 font-mono text-[10px] text-white/60">
                       {fmtTime(trackPos.currentTime)} / {fmtTime(trackPos.duration)}
                     </span>
                   </div>
                 ) : (
-                  <div className="font-mono text-[11px] text-white/50">
-                    Click en las ondas para generar interferencia en ese punto, arrastrá para orbitar o soltá un MP3/WAV.
+                  <div className="font-mono text-[10.5px] leading-relaxed text-white/50 sm:text-[11px]">
+                    Tocá las ondas para generar pulsos, arrastrá para orbitar o cargá un MP3/WAV.
                   </div>
                 )}
               </div>

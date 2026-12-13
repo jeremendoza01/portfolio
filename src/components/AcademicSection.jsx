@@ -2,7 +2,7 @@ import { ACADEMIC_PROGRAMS, RELEVANT_SUBJECTS } from '../data/portfolioData';
 
 export default function AcademicSection() {
   return (
-    <section id="academia" data-state="5" className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(90px,13vh,150px)]">
+    <section id="academia" data-state="5" className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(64px,10vh,150px)]">
       <div
         data-reveal
         className="mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
@@ -37,7 +37,7 @@ export default function AcademicSection() {
             <p className="mt-1.5 text-[15px] text-[#8d8d97]">{p.place}</p>
 
             <div className="mt-7">
-              <div className="mb-2.5 flex justify-between gap-2.5 font-mono text-[12.5px]">
+              <div className="mb-2.5 flex flex-wrap justify-between gap-x-2.5 gap-y-1 font-mono text-[12px] sm:text-[12.5px]">
                 <span>{p.progressLabel}</span>
                 <span>
                   <b style={{ color: 'var(--acc)' }}>{p.percentText}</b> · {p.approved} aprobadas
@@ -73,7 +73,7 @@ export default function AcademicSection() {
       </div>
 
       <div className="mt-[18px] grid grid-cols-1 gap-[18px] lg:grid-cols-[1.3fr_1fr]">
-        <div className="rounded-[22px] border border-white/10 bg-[#111116] p-7">
+        <div className="rounded-[22px] border border-white/10 bg-[#111116] p-5 sm:p-7">
           <h4 className="mb-4 font-mono text-[13.5px] font-medium">
             <span style={{ color: 'var(--acc)' }}>#</span> materias relevantes cursadas
           </h4>
@@ -81,7 +81,7 @@ export default function AcademicSection() {
             {RELEVANT_SUBJECTS.map((m) => (
               <li
                 key={m}
-                className="rounded-full border border-white/15 px-4 py-2 text-sm font-semibold transition-all duration-300 hover:-rotate-2 hover:scale-105 hover:bg-[#ecebe6] hover:text-black"
+                className="rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold transition-all duration-300 hover:-rotate-2 hover:scale-105 hover:bg-[#ecebe6] hover:text-black sm:px-4 sm:py-2 sm:text-sm"
               >
                 {m}
               </li>
@@ -89,7 +89,7 @@ export default function AcademicSection() {
           </ul>
         </div>
 
-        <div className="rounded-[22px] border border-white/10 bg-[#111116] p-7">
+        <div className="rounded-[22px] border border-white/10 bg-[#111116] p-5 sm:p-7">
           <div className="flex items-center justify-between gap-2 font-mono text-[11.5px] text-[#8d8d97]">
             <span style={{ color: 'var(--acc)' }}>2014 — 2020</span>
             <span>SECUNDARIO TÉCNICO</span>

@@ -180,7 +180,7 @@ export default function StackRig({ accentRgb, onToast }) {
       id="stack"
       ref={sectionRef}
       data-state="4"
-      className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(90px,13vh,150px)]"
+      className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(64px,10vh,150px)]"
     >
       <div
         data-reveal
@@ -227,12 +227,12 @@ export default function StackRig({ accentRgb, onToast }) {
           >
             <canvas ref={scopeRef} className="absolute inset-0 h-full w-full opacity-70" aria-hidden="true" />
             <div
-              className="relative z-[1] flex h-full flex-col justify-center px-5 font-mono"
+              className="relative z-[1] flex h-full flex-col justify-center px-3.5 font-mono sm:px-5"
               style={{ color: 'var(--acc)', textShadow: '0 0 8px rgba(var(--acc-rgb), .6)' }}
             >
-              <span className="text-[10px] uppercase tracking-[0.15em] opacity-75">{lcd.cat}</span>
-              <span className="truncate text-[21px] font-bold leading-tight">{lcd.name}</span>
-              <span className="truncate text-xs opacity-80">{lcd.desc}</span>
+              <span className="truncate text-[10px] uppercase tracking-[0.15em] opacity-75">{lcd.cat}</span>
+              <span className="truncate text-[17px] font-bold leading-tight sm:text-[21px]">{lcd.name}</span>
+              <span className="truncate text-[11px] opacity-80 sm:text-xs">{lcd.desc}</span>
             </div>
           </div>
 
@@ -258,8 +258,12 @@ export default function StackRig({ accentRgb, onToast }) {
         </div>
 
         {/* Teclado de 24 teclas */}
-        <div className="overflow-x-auto rounded-[14px] pb-1.5">
-          <div className="relative flex h-[220px] min-w-[860px] select-none rounded-xl bg-[#050507] px-0.5 pt-1.5 sm:h-[260px]">
+        <div className="mb-2 flex items-center justify-between font-mono text-[10px] text-[#8d8d97] lg:hidden">
+          <span>Tocá cualquier tecla para probar el stack</span>
+          <span>← deslizá →</span>
+        </div>
+        <div className="overflow-x-auto touch-pan-x rounded-[14px] pb-1.5">
+          <div className="relative flex h-[200px] min-w-[820px] select-none rounded-xl bg-[#050507] px-0.5 pt-1.5 sm:h-[260px] sm:min-w-[860px]">
             {WHITE_KEYS.map((k) => (
               <button
                 key={k.midi}
@@ -268,8 +272,8 @@ export default function StackRig({ accentRgb, onToast }) {
                 style={{ '--kc': CAT_COLOR[k.cat] }}
                 className={`rig-key white ${activeMidis[k.midi] ? 'active' : ''}`}
                 onPointerDown={(e) => {
-                  e.preventDefault();
-                  pointerDownRef.current = true;
+                  if (e.pointerType === 'mouse') e.preventDefault();
+                  pointerDownRef.current = e.pointerType === 'mouse';
                   if (!audioRig.enabled) audioRig.setEnabled(true);
                   pressKey(k.midi);
                 }}
@@ -294,8 +298,8 @@ export default function StackRig({ accentRgb, onToast }) {
                 }}
                 className={`rig-key black ${activeMidis[k.midi] ? 'active' : ''}`}
                 onPointerDown={(e) => {
-                  e.preventDefault();
-                  pointerDownRef.current = true;
+                  if (e.pointerType === 'mouse') e.preventDefault();
+                  pointerDownRef.current = e.pointerType === 'mouse';
                   if (!audioRig.enabled) audioRig.setEnabled(true);
                   pressKey(k.midi);
                 }}
@@ -314,7 +318,7 @@ export default function StackRig({ accentRgb, onToast }) {
 
       {/* Habilidades blandas e idiomas */}
       <div className="mt-[18px] grid grid-cols-1 gap-[18px] lg:grid-cols-[1.3fr_1fr]">
-        <div className="rounded-[22px] border border-white/10 bg-[#111116] p-7">
+        <div className="rounded-[22px] border border-white/10 bg-[#111116] p-5 sm:p-7">
           <h3 className="mb-4 font-mono text-sm font-medium">
             <span style={{ color: 'var(--acc)' }}>#</span> habilidades blandas
           </h3>
@@ -322,25 +326,25 @@ export default function StackRig({ accentRgb, onToast }) {
             {SOFT_SKILLS.map((s) => (
               <li
                 key={s}
-                className="rounded-full border border-white/15 px-4 py-2 text-sm font-semibold transition-all duration-300 hover:-rotate-2 hover:scale-105 hover:bg-[#ecebe6] hover:text-black"
+                className="rounded-full border border-white/15 px-3.5 py-1.5 text-xs font-semibold transition-all duration-300 hover:-rotate-2 hover:scale-105 hover:bg-[#ecebe6] hover:text-black sm:px-4 sm:py-2 sm:text-sm"
               >
                 {s}
               </li>
             ))}
           </ul>
         </div>
-        <div className="rounded-[22px] border border-white/10 bg-[#111116] p-7">
+        <div className="rounded-[22px] border border-white/10 bg-[#111116] p-5 sm:p-7">
           <h3 className="mb-4 font-mono text-sm font-medium">
             <span style={{ color: 'var(--acc)' }}>#</span> idiomas
           </h3>
-          <div className="mb-3.5 grid grid-cols-[75px_1fr_85px] items-center gap-3.5 font-semibold">
+          <div className="mb-3.5 grid grid-cols-[64px_1fr_76px] items-center gap-2.5 text-sm font-semibold sm:grid-cols-[75px_1fr_85px] sm:gap-3.5 sm:text-base">
             <span>Español</span>
             <div className="h-1.5 overflow-hidden rounded-full bg-[#17171e]">
               <div className="h-full w-full rounded-full" style={{ background: 'var(--acc)' }} />
             </div>
             <span className="text-right font-mono text-xs font-normal text-[#8d8d97]">nativo</span>
           </div>
-          <div className="grid grid-cols-[75px_1fr_85px] items-center gap-3.5 font-semibold">
+          <div className="grid grid-cols-[64px_1fr_76px] items-center gap-2.5 text-sm font-semibold sm:grid-cols-[75px_1fr_85px] sm:gap-3.5 sm:text-base">
             <span>Inglés</span>
             <div className="h-1.5 overflow-hidden rounded-full bg-[#17171e]">
               <div className="h-full w-[55%] rounded-full" style={{ background: 'var(--acc)' }} />

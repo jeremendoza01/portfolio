@@ -22,11 +22,12 @@
   --c-tool: #b38cff;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --pad: clamp(20px, 5vw, 80px);
+  --pad: clamp(16px, 4.5vw, 80px);
 }
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -34,8 +35,17 @@ body {
   background: var(--bg);
   color: var(--fg);
   font-family: var(--font-sans);
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 body.loading {
@@ -376,6 +386,13 @@ kbd {
 .pcard:hover::before,
 .pcard:hover::after {
   opacity: 1;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .pcard:hover::before,
+  .pcard:hover::after {
+    opacity: 0;
+  }
 }
 
 .pvis-grid {

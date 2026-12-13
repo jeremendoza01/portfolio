@@ -459,6 +459,12 @@ export class CymaticAudioScene {
     this.dragging = false;
     this.dragMoved = false;
     this.dragStart = { x: 0, y: 0 };
+    this.activePointers = new Map();
+    this.pinchDist = 0;
+    this.portraitT = 0;
+    this.portraitRadiusScale = 1;
+    this.portraitFovBoost = 0;
+    this.portraitShiftY = 0;
     this.pointerNDC = new THREE.Vector2();
     this.raycaster = new THREE.Raycaster();
     this.wavePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -WAVE_Y);
@@ -469,12 +475,30 @@ export class CymaticAudioScene {
     this.animate();
   }
 
+  updateResponsiveMetrics() {
+    const aspect = this.width / Math.max(1, this.height);
+    const t = THREE.MathUtils.clamp((1.15 - aspect) / 0.7, 0, 1);
+    this.portraitT = t;
+    this.portraitRadiusScale = 1 + t * 0.72;
+    this.portraitFovBoost = t * 14;
+    this.portraitShiftY = t * -0.42;
+    if (this.scene?.fog) {
+      this.scene.fog.density = 0.019 - t * 0.006;
+    }
+  }
+
   initScene() {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x06070a);
     this.scene.fog = new THREE.FogExp2(0x06070a, 0.019);
+    this.updateResponsiveMetrics();
 
-    this.camera = new THREE.PerspectiveCamera(this.fovDesired, this.width / Math.max(1, this.height), 0.1, 90);
+    this.camera = new THREE.PerspectiveCamera(
+      this.fovDesired + this.portraitFovBoost,
+      this.width / Math.max(1, this.height),
+      0.1,
+      120
+    );
     this.applySphericalCamera(true);
 
     this.renderer = new THREE.WebGLRenderer({
@@ -853,14 +877,38 @@ export class CymaticAudioScene {
     const dom = this.renderer.domElement;
 
     this.onPointerDown = (e) => {
-      if (e.button !== 0) return;
-      this.dragging = true;
-      this.dragMoved = false;
-      this.dragStart.x = e.clientX;
-      this.dragStart.y = e.clientY;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (this.activePointers.size === 1) {
+        this.dragging = true;
+        this.dragMoved = false;
+        this.dragStart.x = e.clientX;
+        this.dragStart.y = e.clientY;
+      } else if (this.activePointers.size === 2) {
+        this.dragging = false;
+        this.dragMoved = true;
+        const pts = Array.from(this.activePointers.values());
+        this.pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
     };
 
     this.onPointerMove = (e) => {
+      if (!this.activePointers.has(e.pointerId)) return;
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (this.activePointers.size === 2) {
+        const pts = Array.from(this.activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (this.pinchDist > 0) {
+          const delta = this.pinchDist - dist;
+          this.sphDesired.radius = Math.max(6.2, Math.min(15.2, this.sphDesired.radius + delta * 0.025));
+        }
+        this.pinchDist = dist;
+        this.dragMoved = true;
+        return;
+      }
+
       if (!this.dragging) return;
       const dx = e.clientX - this.dragStart.x;
       const dy = e.clientY - this.dragStart.y;
@@ -873,7 +921,10 @@ export class CymaticAudioScene {
     };
 
     this.onPointerUp = (e) => {
-      if (this.dragging && !this.dragMoved) {
+      const wasTracked = this.activePointers.has(e.pointerId);
+      this.activePointers.delete(e.pointerId);
+
+      if (wasTracked && this.dragging && !this.dragMoved && this.activePointers.size === 0) {
         const rect = dom.getBoundingClientRect();
         this.pointerNDC.x = ((e.clientX - rect.left) / (rect.width || 1)) * 2 - 1;
         this.pointerNDC.y = -((e.clientY - rect.top) / (rect.height || 1)) * 2 + 1;
@@ -887,7 +938,25 @@ export class CymaticAudioScene {
         this.triggerPulse(0.95, null, origin);
         this.onCoreClick?.();
       }
-      this.dragging = false;
+
+      if (this.activePointers.size === 1) {
+        const [pt] = this.activePointers.values();
+        this.dragStart.x = pt.x;
+        this.dragStart.y = pt.y;
+        this.dragging = true;
+        this.pinchDist = 0;
+      } else {
+        this.dragging = false;
+        this.pinchDist = 0;
+      }
+    };
+
+    this.onPointerCancel = (e) => {
+      this.activePointers.delete(e.pointerId);
+      if (this.activePointers.size === 0) {
+        this.dragging = false;
+        this.pinchDist = 0;
+      }
     };
 
     this.onWheel = (e) => {
@@ -900,6 +969,7 @@ export class CymaticAudioScene {
     dom.addEventListener('pointerdown', this.onPointerDown);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('pointercancel', this.onPointerCancel);
     dom.addEventListener('wheel', this.onWheel, { passive: false });
     window.addEventListener('resize', this.onResize);
   }
@@ -908,6 +978,7 @@ export class CymaticAudioScene {
     if (!this.container || this.disposed) return;
     this.width = this.container.clientWidth || window.innerWidth;
     this.height = this.container.clientHeight || window.innerHeight;
+    this.updateResponsiveMetrics();
     this.camera.aspect = this.width / Math.max(1, this.height);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(this.width, this.height);
@@ -992,19 +1063,22 @@ export class CymaticAudioScene {
     this.sph.phi += (this.sphDesired.phi - this.sph.phi) * k;
     this.camTarget.lerp(this.camDesiredTarget, k);
 
-    if (Math.abs(this.camera.fov - this.fovDesired) > 0.05) {
-      this.camera.fov += (this.fovDesired - this.camera.fov) * k;
+    const targetFov = this.fovDesired + this.portraitFovBoost;
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov += (targetFov - this.camera.fov) * k;
       this.camera.updateProjectionMatrix();
     }
 
-    const r = this.sph.radius;
+    const r = this.sph.radius * this.portraitRadiusScale;
     const sinPhi = Math.sin(this.sph.phi);
+    const shiftY = this.cineMode ? 0 : this.portraitShiftY;
+    const ty = this.camTarget.y + shiftY;
     this.camera.position.set(
       this.camTarget.x + r * sinPhi * Math.sin(this.sph.theta),
-      this.camTarget.y + r * Math.cos(this.sph.phi),
+      ty + r * Math.cos(this.sph.phi),
       this.camTarget.z + r * sinPhi * Math.cos(this.sph.theta)
     );
-    this.camera.lookAt(this.camTarget);
+    this.camera.lookAt(this.camTarget.x, ty, this.camTarget.z);
   }
 
   updateSmoothedWaveform(rawWave, midLevel) {
@@ -1338,6 +1412,7 @@ export class CymaticAudioScene {
     }
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
+    window.removeEventListener('pointercancel', this.onPointerCancel);
     window.removeEventListener('resize', this.onResize);
 
     this.scene?.traverse((obj) => {

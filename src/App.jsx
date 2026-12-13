@@ -58,8 +58,7 @@ export default function App() {
   const toggleSound = useCallback(() => {
     const next = !audioRig.enabled;
     audioRig.setEnabled(next);
-    showToast(next ? 'guitarra & audio activados 🎸' : 'sonido silenciado');
-    if (next) audioRig.pluck(329.63, 1.5, 0.65);
+    showToast(next ? 'sonido activado' : 'sonido silenciado');
   }, [showToast]);
 
   const scrollToSection = useCallback((sectionId = 'inicio') => {
@@ -189,7 +188,7 @@ export default function App() {
       }
     }
     console.log(
-      '%c JM %c React + Three.js + JAM JDK. pista: acariciá a Chimuelo 5 veces 🐾 ',
+      '%c JM %c React + Three.js + JAM JDK ',
       'background:#c8ff2e;color:#000;font-weight:700;padding:4px 6px;border-radius:4px 0 0 4px',
       'background:#111;color:#c8ff2e;padding:4px 6px;border-radius:0 4px 4px 0'
     );
@@ -270,8 +269,16 @@ export default function App() {
       <div
         role="status"
         style={{ background: 'var(--acc)' }}
-        className={`pointer-events-none fixed bottom-7 left-1/2 z-[970] -translate-x-1/2 rounded-full px-5 py-3 font-mono text-[13px] font-bold text-black transition-all duration-300 ${
-          toastVisible ? 'translate-y-0 opacity-100' : 'translate-y-7 opacity-0'
+        className={`pointer-events-none fixed left-1/2 z-[970] max-w-[calc(100vw-2rem)] -translate-x-1/2 truncate rounded-full px-4 py-2.5 text-center font-mono text-[12px] font-bold text-black shadow-xl transition-all duration-300 sm:px-5 sm:py-3 sm:text-[13px] ${
+          screen === 'audiolab'
+            ? 'top-[calc(env(safe-area-inset-top)+4.5rem)] sm:top-[4.75rem]'
+            : 'bottom-[calc(4.6rem+env(safe-area-inset-bottom))] lg:bottom-7'
+        } ${
+          toastVisible
+            ? 'translate-y-0 opacity-100'
+            : screen === 'audiolab'
+              ? '-translate-y-4 opacity-0'
+              : 'translate-y-7 opacity-0'
         }`}
       >
         {toastMsg}
