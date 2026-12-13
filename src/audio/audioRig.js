@@ -358,12 +358,13 @@ class AudioRigEngine {
 
       // --- BUS 4: BATERÍA DE ESTUDIO ---
       this.drumIn = this.ctx.createGain();
-      this.drumIn.gain.value = 0.62;
+      this.drumIn.gain.value = 0.72;
       const drumRev = this.ctx.createGain();
-      drumRev.gain.value = 0.3;
+      drumRev.gain.value = 0.17;
       this.drumIn.connect(comp);
       this.drumIn.connect(drumRev);
       drumRev.connect(reverb);
+      this.openHatGain = null;
 
       // --- BUS 6: SFX LIMPIO (Chimuelo, fanfarria) ---
       this.sfx = this.ctx.createGain();
@@ -557,93 +558,178 @@ class AudioRigEngine {
     }
   }
 
-  // --- Batería de estudio limpia y con pegada ---
+  // --- Batería de estudio / MPC con pegada cálida, ghost notes y choke de hi-hat ---
   playKick(vel = 0.85, tight = false) {
     if (!this.ctx || !this.drumIn) return;
     const t = this.ctx.currentTime;
+
+    // Sub + cuerpo principal del bombo
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(tight ? 145 : 122, t);
-    osc.frequency.exponentialRampToValueAtTime(tight ? 48 : 42, t + (tight ? 0.065 : 0.09));
-    g.gain.setValueAtTime(vel, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + (tight ? 0.19 : 0.28));
+    osc.frequency.setValueAtTime(tight ? 156 : 142, t);
+    osc.frequency.exponentialRampToValueAtTime(tight ? 52 : 47, t + (tight ? 0.045 : 0.058));
+    osc.frequency.exponentialRampToValueAtTime(tight ? 44 : 37, t + (tight ? 0.16 : 0.24));
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vel * 1.05, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (tight ? 0.19 : 0.29));
     osc.connect(g);
     g.connect(this.drumIn);
     osc.start(t);
-    osc.stop(t + 0.3);
+    osc.stop(t + 0.31);
 
-    // Click de maza en metal/rock
-    if (tight) {
+    // Golpe armónico medio-grave (hace que el bombo golpee firme en parlantes de celular y auriculares)
+    const punch = this.ctx.createOscillator();
+    const punchLp = this.ctx.createBiquadFilter();
+    const punchG = this.ctx.createGain();
+    punch.type = 'triangle';
+    punch.frequency.setValueAtTime(220, t);
+    punch.frequency.exponentialRampToValueAtTime(68, t + 0.042);
+    punchLp.type = 'lowpass';
+    punchLp.frequency.value = tight ? 720 : 540;
+    punchG.gain.setValueAtTime(vel * 0.42, t);
+    punchG.gain.exponentialRampToValueAtTime(0.0001, t + 0.068);
+    punch.connect(punchLp);
+    punchLp.connect(punchG);
+    punchG.connect(this.drumIn);
+    punch.start(t);
+    punch.stop(t + 0.075);
+
+    // Ataque sutil de maza sobre el parche
+    if (this.noiseBuffer) {
       const click = this.ctx.createBufferSource();
       click.buffer = this.noiseBuffer;
       const bp = this.ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = 3400;
-      bp.Q.value = 2.0;
+      bp.frequency.value = tight ? 3400 : 2500;
+      bp.Q.value = 1.8;
       const cg = this.ctx.createGain();
-      cg.gain.setValueAtTime(vel * 0.25, t);
-      cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.014);
+      cg.gain.setValueAtTime(vel * (tight ? 0.24 : 0.14), t);
+      cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.013);
       click.connect(bp);
       bp.connect(cg);
       cg.connect(this.drumIn);
       click.start(t);
-      click.stop(t + 0.02);
+      click.stop(t + 0.018);
     }
   }
 
-  playSnare(vel = 0.65, brush = false) {
+  playSnare(vel = 0.65, brush = false, ghost = false) {
     if (!this.ctx || !this.drumIn || !this.noiseBuffer) return;
     const t = this.ctx.currentTime;
+
+    // Bordonas / ruido filtrado
     const noise = this.ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
 
     const hp = this.ctx.createBiquadFilter();
     hp.type = brush ? 'bandpass' : 'highpass';
-    hp.frequency.value = brush ? 2600 : 1200;
-    hp.Q.value = brush ? 1.0 : 0.7;
+    hp.frequency.value = brush ? 2600 : ghost ? 1700 : 1150;
+    hp.Q.value = brush ? 1.0 : 0.75;
+
+    const wirePeak = this.ctx.createBiquadFilter();
+    wirePeak.type = 'peaking';
+    wirePeak.frequency.value = ghost ? 2600 : 2300;
+    wirePeak.Q.value = 1.2;
+    wirePeak.gain.value = ghost ? 2.5 : 4.5;
 
     const ng = this.ctx.createGain();
-    ng.gain.setValueAtTime(vel * (brush ? 0.42 : 0.65), t);
-    ng.gain.exponentialRampToValueAtTime(0.0001, t + (brush ? 0.14 : 0.19));
+    const wireDur = ghost ? 0.085 : brush ? 0.14 : 0.195;
+    ng.gain.setValueAtTime(0.0001, t);
+    ng.gain.linearRampToValueAtTime(vel * (ghost ? 0.44 : brush ? 0.42 : 0.72), t + 0.002);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + wireDur);
 
     noise.connect(hp);
-    hp.connect(ng);
+    hp.connect(wirePeak);
+    wirePeak.connect(ng);
     ng.connect(this.drumIn);
     noise.start(t);
-    noise.stop(t + 0.22);
+    noise.stop(t + wireDur + 0.03);
 
+    // Cuerpo del tambor (tono de madera/parche)
     if (!brush) {
       const body = this.ctx.createOscillator();
       body.type = 'triangle';
-      body.frequency.setValueAtTime(195, t);
-      body.frequency.exponentialRampToValueAtTime(125, t + 0.06);
+      body.frequency.setValueAtTime(ghost ? 215 : 196, t);
+      body.frequency.exponentialRampToValueAtTime(ghost ? 148 : 122, t + (ghost ? 0.035 : 0.058));
       const bg = this.ctx.createGain();
-      bg.gain.setValueAtTime(vel * 0.45, t);
-      bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+      bg.gain.setValueAtTime(vel * (ghost ? 0.3 : 0.52), t);
+      bg.gain.exponentialRampToValueAtTime(0.0001, t + (ghost ? 0.062 : 0.115));
       body.connect(bg);
       bg.connect(this.drumIn);
       body.start(t);
       body.stop(t + 0.13);
+
+      // Crack inicial en golpes principales (pegada clásica boom bap / breakbeat)
+      if (!ghost) {
+        const crack = this.ctx.createBufferSource();
+        crack.buffer = this.noiseBuffer;
+        const cbp = this.ctx.createBiquadFilter();
+        cbp.type = 'bandpass';
+        cbp.frequency.value = 3400;
+        cbp.Q.value = 1.5;
+        const cg = this.ctx.createGain();
+        cg.gain.setValueAtTime(vel * 0.34, t);
+        cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
+        crack.connect(cbp);
+        cbp.connect(cg);
+        cg.connect(this.drumIn);
+        crack.start(t);
+        crack.stop(t + 0.024);
+      }
     }
   }
 
   playHiHat(vel = 0.26, open = false) {
     if (!this.ctx || !this.drumIn || !this.noiseBuffer) return;
     const t = this.ctx.currentTime;
+
+    // Choke realista: un hi-hat cerrado corta instantáneamente al hi-hat abierto que venía sonando
+    if (!open && this.openHatGain) {
+      try {
+        this.openHatGain.gain.cancelScheduledValues(t);
+        this.openHatGain.gain.setValueAtTime(Math.max(0.0001, this.openHatGain.gain.value), t);
+        this.openHatGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.014);
+      } catch {}
+      this.openHatGain = null;
+    }
+
+    const dur = open ? 0.26 : 0.048;
+    const hatOut = this.ctx.createGain();
+    hatOut.gain.setValueAtTime(0.0001, t);
+    hatOut.gain.linearRampToValueAtTime(vel, t + 0.002);
+    hatOut.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    hatOut.connect(this.drumIn);
+    if (open) this.openHatGain = hatOut;
+
+    // Capa principal de platillo (ruido filtrado brillante)
     const noise = this.ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
     const hp = this.ctx.createBiquadFilter();
     hp.type = 'highpass';
-    hp.frequency.value = open ? 5600 : 7400;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(vel, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + (open ? 0.26 : 0.048));
+    hp.frequency.value = open ? 5600 : 7200;
     noise.connect(hp);
-    hp.connect(g);
-    g.connect(this.drumIn);
+    hp.connect(hatOut);
     noise.start(t);
-    noise.stop(t + (open ? 0.28 : 0.06));
+    noise.stop(t + dur + 0.025);
+
+    // Brillo metálico sutil (parciales inarmónicos tipo platillo real / drum machine)
+    const metalHp = this.ctx.createBiquadFilter();
+    metalHp.type = 'highpass';
+    metalHp.frequency.value = 7600;
+    const metalG = this.ctx.createGain();
+    metalG.gain.value = 0.16;
+    metalHp.connect(metalG);
+    metalG.connect(hatOut);
+
+    [3840, 5370].forEach((freq) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.value = freq;
+      osc.connect(metalHp);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    });
   }
 
   playCrash(vel = 0.28) {

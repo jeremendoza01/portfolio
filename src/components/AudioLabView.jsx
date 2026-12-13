@@ -24,35 +24,66 @@ const BEAT_MODES = [
   [7, 3],
 ];
 
+// Valores de grilla: 0 = silencio | 1 = golpe principal | 2 = ghost note (bombo/tambor) o hi-hat abierto
 const BEAT_PRESETS = {
-  groove1: {
-    label: 'Groove 1',
-    bpm: 104,
+  boombap: {
+    label: 'Boom Bap',
+    bpm: 90,
+    swing: 0.28, // ~57% MPC swing clásico de los 90s
+    tightKick: false,
     grid: [
-      [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0], // Bombo
-      [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1], // Tambor
-      [1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0], // Hi-Hat
+      [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 2, 0], // Bombo
+      [0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 2], // Tambor (+ ghosts)
+      [1, 0, 1, 0, 1, 0, 2, 0, 1, 0, 1, 0, 1, 0, 2, 1], // Hi-Hat (2 = abierto)
     ],
   },
-  groove2: {
-    label: 'Groove 2',
-    bpm: 118,
+  funky: {
+    label: 'Funky Drummer',
+    bpm: 102,
+    swing: 0.18, // Breakbeat clásico de James Brown / Clyde Stubblefield
+    tightKick: true,
     grid: [
-      [1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 0],
-      [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
-      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0],
+      [0, 0, 0, 0, 1, 0, 0, 2, 0, 2, 0, 2, 1, 0, 0, 2],
+      [1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 2, 1, 1],
     ],
   },
-  pulse: {
-    label: 'Pulse',
-    bpm: 94,
+  house: {
+    label: 'Prog House',
+    bpm: 122,
+    swing: 0.14, // 4-on-the-floor con open hats bombeando a contratiempo
+    tightKick: true,
     grid: [
-      [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0],
-      [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
-      [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1],
+      [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+      [0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 2],
+      [1, 0, 2, 0, 1, 0, 2, 1, 1, 0, 2, 0, 1, 0, 2, 1],
+    ],
+  },
+  levee: {
+    label: 'Levee Rock',
+    bpm: 108,
+    swing: 0.08, // Inspirado en When the Levee Breaks (Led Zeppelin / break clásico)
+    tightKick: false,
+    grid: [
+      [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0],
+      [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 2],
+      [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 2, 0],
+    ],
+  },
+  amen: {
+    label: 'Amen DnB',
+    bpm: 162,
+    swing: 0, // Clásico Amen Break / 2-step Drum & Bass
+    tightKick: true,
+    grid: [
+      [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 1, 0, 0, 2, 0, 2, 0, 0, 1, 0, 0, 2],
+      [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 2, 0],
     ],
   },
 };
+
+const SWING_STEPS = [0, 0.14, 0.28, 0.42];
 
 const ROW_LABELS = [
   { name: 'Bombo', band: 'Graves' },
@@ -91,15 +122,21 @@ export default function AudioLabView({
   const [tab, setTab] = useState('beat'); // 'beat' | 'source'
   const [dragOver, setDragOver] = useState(false);
 
-  // Beat Maker 3x16
+  // Beat Maker 3x16 con swing MPC, ghost notes y open hi-hat
   const [beatPlaying, setBeatPlaying] = useState(false);
-  const [beatBpm, setBeatBpm] = useState(BEAT_PRESETS.groove1.bpm);
-  const [beatGrid, setBeatGrid] = useState(() => cloneGrid(BEAT_PRESETS.groove1.grid));
+  const [activePreset, setActivePreset] = useState('boombap');
+  const [beatBpm, setBeatBpm] = useState(BEAT_PRESETS.boombap.bpm);
+  const [beatSwing, setBeatSwing] = useState(BEAT_PRESETS.boombap.swing);
+  const [beatGrid, setBeatGrid] = useState(() => cloneGrid(BEAT_PRESETS.boombap.grid));
   const [beatStep, setBeatStep] = useState(-1);
   const beatGridRef = useRef(beatGrid);
   const beatBpmRef = useRef(beatBpm);
+  const beatSwingRef = useRef(beatSwing);
+  const activePresetRef = useRef(activePreset);
   beatGridRef.current = beatGrid;
   beatBpmRef.current = beatBpm;
+  beatSwingRef.current = beatSwing;
+  activePresetRef.current = activePreset;
 
   // Progreso de pista local
   const [trackPos, setTrackPos] = useState({ currentTime: 0, duration: 0 });
@@ -167,44 +204,65 @@ export default function AudioLabView({
     return () => clearInterval(id);
   }, [rigState.trackName]);
 
-  // Motor del Beat Maker 3x16 sincronizado con Web Audio y las ondas del continuum
+  // Motor del Beat Maker 3x16 con swing MPC, dinámicas y reloj compensado sin drift
   useEffect(() => {
     if (!beatPlaying) {
       setBeatStep(-1);
       return undefined;
     }
+    if (!audioRig.enabled) audioRig.setEnabled(true);
     audioRig.ensure();
     audioRig.ensureSamples();
 
     let stepIdx = 0;
     let timer = null;
     let cancelled = false;
+    let nextTime = performance.now();
 
     const tick = () => {
       if (cancelled) return;
       const g = beatGridRef.current;
       const bpm = beatBpmRef.current;
-      const stepMs = (60000 / bpm) * 0.25; // semicorchea
+      const swing = beatSwingRef.current;
+      const presetMeta = BEAT_PRESETS[activePresetRef.current];
+      const tightKick = Boolean(presetMeta?.tightKick);
+      const baseStepMs = (60000 / bpm) * 0.25; // semicorchea
 
       const s = stepIdx % 16;
       setBeatStep(s);
 
-      if (g[0][s]) {
-        audioRig.playKick(0.88, false);
+      const kickVal = g[0][s];
+      const snareVal = g[1][s];
+      const hatVal = g[2][s];
+
+      if (kickVal) {
+        const isGhost = kickVal === 2;
+        const vel = isGhost ? 0.52 : s === 0 ? 0.96 : 0.88;
+        audioRig.playKick(vel, tightKick);
         const mode = BEAT_MODES[stepIdx % BEAT_MODES.length];
-        sceneRef.current?.triggerPulse(1.0, mode, [0, 0]);
+        sceneRef.current?.triggerPulse(isGhost ? 0.55 : 1.0, isGhost ? null : mode, [0, 0]);
       }
-      if (g[1][s]) {
-        audioRig.playSnare(0.66, false);
-        const mode = BEAT_MODES[(stepIdx + 2) % BEAT_MODES.length];
-        sceneRef.current?.triggerPulse(0.72, g[0][s] ? null : mode, [Math.sin(s) * 1.8, Math.cos(s) * 1.8]);
+      if (snareVal) {
+        const isGhost = snareVal === 2;
+        const vel = isGhost ? 0.28 : 0.76;
+        audioRig.playSnare(vel, false, isGhost);
+        if (!isGhost) {
+          const mode = BEAT_MODES[(stepIdx + 2) % BEAT_MODES.length];
+          sceneRef.current?.triggerPulse(0.76, kickVal ? null : mode, [Math.sin(s) * 1.8, Math.cos(s) * 1.8]);
+        }
       }
-      if (g[2][s]) {
-        audioRig.playHiHat(s % 4 === 0 ? 0.24 : 0.15, false);
+      if (hatVal) {
+        const isOpen = hatVal === 2;
+        const accentVel = isOpen ? 0.25 : s % 4 === 0 ? 0.24 : s % 2 === 0 ? 0.18 : 0.11;
+        audioRig.playHiHat(accentVel, isOpen);
       }
 
+      // Swing MPC: los pasos pares duran más y los impares menos (mantiene el BPM exacto)
+      const stepDuration = s % 2 === 0 ? baseStepMs * (1 + swing * 0.5) : baseStepMs * (1 - swing * 0.5);
       stepIdx++;
-      timer = setTimeout(tick, stepMs);
+      nextTime += stepDuration;
+      const waitMs = Math.max(12, nextTime - performance.now());
+      timer = setTimeout(tick, waitMs);
     };
 
     tick();
@@ -281,10 +339,14 @@ export default function AudioLabView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [cineMode, handleSelectCamera, onBackToStudio, toggleCine]);
 
-  const toggleCell = (row, col) => {
+  const toggleCell = (row, col, accentToggle = false) => {
     setBeatGrid((prev) => {
       const next = cloneGrid(prev);
-      next[row][col] = next[row][col] ? 0 : 1;
+      if (accentToggle) {
+        next[row][col] = next[row][col] === 2 ? 0 : 2;
+      } else {
+        next[row][col] = next[row][col] ? 0 : 1;
+      }
       return next;
     });
   };
@@ -292,9 +354,17 @@ export default function AudioLabView({
   const applyPreset = (key) => {
     const preset = BEAT_PRESETS[key];
     if (!preset) return;
+    setActivePreset(key);
     setBeatGrid(cloneGrid(preset.grid));
     setBeatBpm(preset.bpm);
+    setBeatSwing(preset.swing);
     if (!beatPlaying) setBeatPlaying(true);
+  };
+
+  const cycleSwing = () => {
+    const idx = SWING_STEPS.findIndex((v) => Math.abs(v - beatSwing) < 0.04);
+    const next = SWING_STEPS[(idx + 1) % SWING_STEPS.length];
+    setBeatSwing(next);
   };
 
   return (
@@ -574,36 +644,61 @@ export default function AudioLabView({
                       <span className="hidden sm:inline">{beatPlaying ? '■ Pausar Beat' : '▶ Reproducir Beat'}</span>
                     </button>
 
-                    {Object.entries(BEAT_PRESETS).map(([key, preset]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => applyPreset(key)}
-                        className="shrink-0 whitespace-nowrap rounded-full border border-white/12 bg-white/5 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-white/75 hover:border-white/30 hover:text-white sm:tracking-[0.1em]"
-                      >
-                        {preset.label}
-                      </button>
-                    ))}
+                    {Object.entries(BEAT_PRESETS).map(([key, preset]) => {
+                      const isActive = activePreset === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => applyPreset(key)}
+                          className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition sm:tracking-[0.1em] ${
+                            isActive
+                              ? 'border-[var(--acc)] bg-[var(--acc)]/15 font-semibold text-[var(--acc)]'
+                              : 'border-white/12 bg-white/5 text-white/75 hover:border-white/30 hover:text-white'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
                     <button
                       type="button"
-                      onClick={() => setBeatGrid(emptyGrid())}
+                      onClick={() => {
+                        setActivePreset('');
+                        setBeatGrid(emptyGrid());
+                      }}
                       className="shrink-0 whitespace-nowrap rounded-full border border-white/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-white/50 hover:text-white sm:tracking-[0.1em]"
                     >
                       Limpiar
                     </button>
                   </div>
 
-                  <label className="flex items-center gap-2 font-mono text-[10.5px] text-white/75 sm:text-[11px]">
-                    <span className="w-14">{beatBpm} BPM</span>
-                    <input
-                      type="range"
-                      min={75}
-                      max={150}
-                      value={beatBpm}
-                      onChange={(e) => setBeatBpm(Number(e.target.value))}
-                      className="h-1.5 w-24 accent-[var(--acc)]"
-                    />
-                  </label>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={cycleSwing}
+                      title="Cambiar swing MPC del groove"
+                      className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition ${
+                        beatSwing > 0
+                          ? 'border-white/25 bg-white/10 text-white/90 hover:border-[var(--acc)]'
+                          : 'border-white/10 bg-white/[0.03] text-white/50 hover:text-white'
+                      }`}
+                    >
+                      Swing {Math.round(50 + beatSwing * 25)}%
+                    </button>
+
+                    <label className="flex items-center gap-2 font-mono text-[10.5px] text-white/75 sm:text-[11px]">
+                      <span className="w-14">{beatBpm} BPM</span>
+                      <input
+                        type="range"
+                        min={70}
+                        max={175}
+                        value={beatBpm}
+                        onChange={(e) => setBeatBpm(Number(e.target.value))}
+                        className="h-1.5 w-20 accent-[var(--acc)] sm:w-24"
+                      />
+                    </label>
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between font-mono text-[9.5px] text-white/40 sm:hidden">
@@ -619,27 +714,50 @@ export default function AudioLabView({
                         <span className="hidden text-white/40 sm:inline">· {ROW_LABELS[rIdx].band}</span>
                       </div>
                       <div className="grid flex-1 grid-cols-16 gap-1">
-                        {row.map((on, cIdx) => {
+                        {row.map((val, cIdx) => {
                           const isCurrent = beatStep === cIdx;
                           const beatGroup = cIdx % 4 === 0;
+                          const isAccent = val === 2;
                           return (
                             <button
                               key={cIdx}
                               type="button"
-                              onClick={() => toggleCell(rIdx, cIdx)}
+                              onClick={(e) => toggleCell(rIdx, cIdx, e.shiftKey)}
+                              onContextMenu={(e) => {
+                                e.preventDefault();
+                                toggleCell(rIdx, cIdx, true);
+                              }}
+                              title={
+                                isAccent
+                                  ? rIdx === 2
+                                    ? 'Hi-Hat abierto (click derecho para alternar)'
+                                    : 'Ghost note (click derecho para alternar)'
+                                  : undefined
+                              }
                               aria-label={`${ROW_LABELS[rIdx].name} paso ${cIdx + 1}`}
-                              className={`h-7 rounded transition sm:h-6 ${
-                                on
+                              className={`relative h-7 rounded transition sm:h-6 ${
+                                val === 1
                                   ? isCurrent
                                     ? 'bg-white shadow-[0_0_12px_rgba(255,255,255,0.75)]'
                                     : 'bg-[var(--acc)]/85 hover:bg-[var(--acc)]'
-                                  : isCurrent
-                                    ? 'border border-white/45 bg-white/15'
-                                    : beatGroup
-                                      ? 'bg-white/10 hover:bg-white/18'
-                                      : 'bg-white/[0.04] hover:bg-white/12'
+                                  : isAccent
+                                    ? isCurrent
+                                      ? 'border border-white bg-white/80 shadow-[0_0_10px_rgba(255,255,255,0.6)]'
+                                      : 'border border-[var(--acc)]/75 bg-[var(--acc)]/30 hover:bg-[var(--acc)]/45'
+                                    : isCurrent
+                                      ? 'border border-white/45 bg-white/15'
+                                      : beatGroup
+                                        ? 'bg-white/10 hover:bg-white/18'
+                                        : 'bg-white/[0.04] hover:bg-white/12'
                               }`}
-                            />
+                            >
+                              {isAccent && (
+                                <span
+                                  className="pointer-events-none absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                                  style={{ background: isCurrent ? '#000' : 'var(--acc)' }}
+                                />
+                              )}
+                            </button>
                           );
                         })}
                       </div>
