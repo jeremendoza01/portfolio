@@ -115,6 +115,7 @@ export default function AudioLabView({
   const fileInputRef = useRef(null);
 
   const [rigState, setRigState] = useState(() => audioRig.getState());
+  const canCaptureSystem = audioRig.supportsSystemAudio();
   const [cameraMode, setCameraMode] = useState('isometric');
   const [animMode, setAnimMode] = useState('chladni');
   const [cineMode, setCineMode] = useState(false);
@@ -152,6 +153,7 @@ export default function AudioLabView({
     () => () => {
       audioRig.stopBackgroundAudio();
       audioRig.stopMic();
+      audioRig.stopSystemAudio();
     },
     [],
   );
@@ -211,6 +213,7 @@ export default function AudioLabView({
       return undefined;
     }
     if (!audioRig.enabled) audioRig.setEnabled(true);
+    if (audioRig.sysActive) audioRig.stopSystemAudio();
     audioRig.ensure();
     audioRig.ensureSamples();
 
@@ -306,13 +309,26 @@ export default function AudioLabView({
   );
 
   const handleToggleMic = useCallback(async () => {
+    if (!rigState.micActive && beatPlaying) setBeatPlaying(false);
     const res = await audioRig.toggleMic();
     if (!res.ok) {
       onToast?.(res.error || 'no se pudo activar el micrófono');
     } else {
       onToast?.(res.active ? 'micrófono en vivo conectado' : 'micrófono desconectado');
     }
-  }, [onToast]);
+  }, [beatPlaying, onToast, rigState.micActive]);
+
+  const handleToggleSystemAudio = useCallback(async () => {
+    if (!rigState.sysActive && beatPlaying) setBeatPlaying(false);
+    const res = await audioRig.toggleSystemAudio();
+    if (!res.ok) {
+      if (!res.cancelled && res.error) onToast?.(res.error);
+    } else if (res.active) {
+      onToast?.(`capturando ${res.label} — ondas en vivo`);
+    } else {
+      onToast?.('captura de audio detenida');
+    }
+  }, [beatPlaying, onToast, rigState.sysActive]);
 
   // Atajos de teclado: Esc (volver), C (Modo Cine), 1-4 (4 Vistas)
   useEffect(() => {
@@ -561,7 +577,7 @@ export default function AudioLabView({
                 <div className="flex items-center gap-1.5">
                   {[
                     { id: 'beat', label: 'Beat Maker' },
-                    { id: 'source', label: 'Pista & Mic' },
+                    { id: 'source', label: 'Audio & Pista' },
                   ].map((t) => (
                     <button
                       key={t.id}
@@ -767,10 +783,29 @@ export default function AudioLabView({
               </div>
             )}
 
-            {/* TAB 2: PISTA LOCAL Y MICRÓFONO */}
+            {/* TAB 2: AUDIO DE PESTAÑA/PC, PISTA LOCAL Y MICRÓFONO */}
             {dockOpen && tab === 'source' && (
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <div className="flex flex-wrap items-center gap-2">
+                  {canCaptureSystem && (
+                    <button
+                      type="button"
+                      onClick={handleToggleSystemAudio}
+                      title="Capturar música de otra pestaña (YouTube, Spotify Web) o del sistema en PC"
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] transition sm:px-4 sm:text-[11px] sm:tracking-[0.12em] ${
+                        rigState.sysActive
+                          ? 'border-[var(--acc)] bg-[var(--acc)] font-bold text-black'
+                          : 'border-[var(--acc)]/45 bg-[var(--acc)]/10 text-[var(--acc)] hover:bg-[var(--acc)]/20'
+                      }`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${rigState.sysActive ? 'animate-pulse bg-black' : ''}`}
+                        style={rigState.sysActive ? undefined : { background: 'var(--acc)' }}
+                      />
+                      <span>{rigState.sysActive ? 'Detener Captura' : 'Pestaña / PC'}</span>
+                    </button>
+                  )}
+
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -816,7 +851,14 @@ export default function AudioLabView({
                   </button>
                 </div>
 
-                {rigState.trackName ? (
+                {rigState.sysActive ? (
+                  <div className="flex min-w-0 items-center gap-2 font-mono text-[10.5px] text-white/80 sm:max-w-md sm:text-[11px]">
+                    <span className="h-2 w-2 shrink-0 animate-pulse rounded-full" style={{ background: 'var(--acc)' }} />
+                    <span className="truncate">
+                      Escuchando: <b className="text-white">{rigState.sysLabel}</b>
+                    </span>
+                  </div>
+                ) : rigState.trackName ? (
                   <div className="flex flex-1 items-center gap-2.5 sm:max-w-md sm:gap-3">
                     <span className="max-w-[110px] truncate font-mono text-[10.5px] text-white/80 sm:max-w-[140px] sm:text-[11px]">
                       {rigState.trackName}
@@ -836,7 +878,9 @@ export default function AudioLabView({
                   </div>
                 ) : (
                   <div className="font-mono text-[10.5px] leading-relaxed text-white/50 sm:text-[11px]">
-                    Tocá las ondas para generar pulsos, arrastrá para orbitar o cargá un MP3/WAV.
+                    {canCaptureSystem
+                      ? 'Elegí una pestaña (YouTube, Spotify Web) o pantalla con "Compartir audio", cargá un MP3/WAV o usá el micrófono.'
+                      : 'Tocá las ondas para generar pulsos, cargá un MP3/WAV o usá el micrófono.'}
                   </div>
                 )}
               </div>

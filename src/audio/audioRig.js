@@ -123,6 +123,12 @@ class AudioRigEngine {
     this.micSource = null;
     this.micGain = null;
 
+    this.sysActive = false;
+    this.sysStream = null;
+    this.sysSource = null;
+    this.sysGain = null;
+    this.sysLabel = '';
+
     this.trackEl = null;
     this.trackSource = null;
     this.trackGain = null;
@@ -149,7 +155,8 @@ class AudioRigEngine {
 
   getState() {
     let activeSource = 'IDLE';
-    if (this.micActive) activeSource = 'MIC LIVE';
+    if (this.sysActive) activeSource = 'SYSTEM AUDIO';
+    else if (this.micActive) activeSource = 'MIC LIVE';
     else if (this.trackPlaying) activeSource = 'AUDIO TRACK';
     else if (this.enabled) activeSource = this.mode === 'guitar' ? 'STRAT REAL' : 'ACÚSTICA REAL';
 
@@ -158,6 +165,8 @@ class AudioRigEngine {
       mode: this.mode,
       samplesReady: this.samplesReady,
       micActive: this.micActive,
+      sysActive: this.sysActive,
+      sysLabel: this.sysLabel,
       trackName: this.trackName,
       trackPlaying: this.trackPlaying,
       activeSource,
@@ -874,6 +883,7 @@ class AudioRigEngine {
     }
     try {
       if (this.trackPlaying) this.pauseTrack();
+      if (this.sysActive) this.stopSystemAudio();
       this.ensure();
 
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -907,10 +917,115 @@ class AudioRigEngine {
     this.emit();
   }
 
+  // --- Audio de Pestaña del navegador o del Sistema (PC: Chrome / Edge / Brave) ---
+  supportsSystemAudio() {
+    return typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getDisplayMedia);
+  }
+
+  async toggleSystemAudio() {
+    if (this.sysActive) {
+      this.stopSystemAudio();
+      return { ok: true, active: false };
+    }
+    if (!this.supportsSystemAudio()) {
+      return {
+        ok: false,
+        error: 'Disponible en navegadores de escritorio (Chrome / Edge). En celular usá Micrófono o MP3.',
+      };
+    }
+
+    try {
+      if (this.trackPlaying) this.pauseTrack();
+      if (this.micActive) this.stopMic();
+      this.ensure();
+
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+            suppressLocalAudioPlayback: false,
+          },
+          systemAudio: 'include',
+          selfBrowserSurface: 'exclude',
+          surfaceSwitching: 'include',
+        });
+      } catch (err) {
+        if (err?.name === 'NotAllowedError' || err?.name === 'AbortError') throw err;
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      }
+
+      const audioTracks = stream.getAudioTracks();
+      // Cortamos el video al instante: solo capturamos la señal digital de audio
+      stream.getVideoTracks().forEach((track) => track.stop());
+
+      if (!audioTracks.length) {
+        return {
+          ok: false,
+          error: 'No se detectó audio: activá la casilla "Compartir audio" al elegir la pestaña o pantalla.',
+        };
+      }
+
+      const audioTrack = audioTracks[0];
+      const audioOnlyStream = new MediaStream([audioTrack]);
+      const rawLabel = (audioTrack.label || '').trim();
+      const label = rawLabel && !/^system audio$/i.test(rawLabel) ? rawLabel : 'Audio de Pestaña / PC';
+
+      if (this.ctx.state === 'suspended') await this.ctx.resume();
+
+      this.sysStream = audioOnlyStream;
+      this.sysSource = this.ctx.createMediaStreamSource(audioOnlyStream);
+      this.sysGain = this.ctx.createGain();
+      // Solo al analizador FFT (no a ctx.destination) para evitar eco o audio duplicado
+      this.sysGain.gain.value = 1.35;
+      this.sysSource.connect(this.sysGain);
+      this.sysGain.connect(this.analyser);
+
+      this.sysActive = true;
+      this.sysLabel = label;
+      this.enabled = true;
+
+      audioTrack.addEventListener('ended', () => {
+        if (this.sysStream === audioOnlyStream) {
+          this.stopSystemAudio();
+        }
+      });
+
+      this.emit();
+      return { ok: true, active: true, label };
+    } catch (err) {
+      if (err?.name === 'NotAllowedError' || err?.name === 'AbortError') {
+        return { ok: false, cancelled: true };
+      }
+      return {
+        ok: false,
+        error: 'No se pudo capturar el audio (en PC usá Chrome o Edge y activá "Compartir audio").',
+      };
+    }
+  }
+
+  stopSystemAudio() {
+    try {
+      this.sysSource?.disconnect();
+      this.sysGain?.disconnect();
+    } catch {}
+    this.sysStream?.getTracks().forEach((t) => t.stop());
+    this.sysSource = null;
+    this.sysGain = null;
+    this.sysStream = null;
+    this.sysActive = false;
+    this.sysLabel = '';
+    this.emit();
+  }
+
   // --- Archivo de audio local (MP3 / WAV / OGG) ---
   async loadAudioFile(file) {
     if (!file) return false;
     if (this.micActive) this.stopMic();
+    if (this.sysActive) this.stopSystemAudio();
     this.ensure();
 
     if (!this.trackEl) {
@@ -966,6 +1081,7 @@ class AudioRigEngine {
     this.ensure();
     if (this.trackEl.paused) {
       if (this.micActive) this.stopMic();
+      if (this.sysActive) this.stopSystemAudio();
       await this.trackEl.play();
       this.trackPlaying = true;
     } else {
@@ -1043,6 +1159,7 @@ class AudioRigEngine {
       this.ensure();
     } else {
       if (this.micActive) this.stopMic();
+      if (this.sysActive) this.stopSystemAudio();
       if (this.trackPlaying) this.pauseTrack();
     }
     this.emit();
