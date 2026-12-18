@@ -10,7 +10,7 @@
 
   <rect width="1100" height="220" rx="18" fill="#0d0d11" stroke="rgba(255,255,255,0.1)"/>
   <text x="28" y="34" class="mono" font-size="11" fill="#8d8d97" letter-spacing="1.4">
-    <tspan fill="#c8ff2e">●</tspan> WEB AUDIO API · CADENA DE SEÑAL EN TIEMPO REAL (SIN ARCHIVOS MP3)
+    <tspan fill="#c8ff2e">●</tspan> WEB AUDIO API + THREE.JS · CADENA DE SEÑAL Y TELEMETRÍA EN TIEMPO REAL
   </text>
 
   <!-- Cables animados -->
@@ -21,53 +21,53 @@
     <line x1="865" y1="120" x2="905" y2="120"/>
   </g>
 
-  <!-- Pedal 1: Input -->
+  <!-- Etapa 1: Fuentes -->
   <g transform="translate(28, 62)">
     <rect width="177" height="118" rx="14" fill="#14141b" stroke="rgba(200,255,46,0.45)"/>
     <circle cx="156" cy="20" r="4" fill="#c8ff2e"/>
-    <text x="16" y="24" class="mono" font-size="10" fill="#c8ff2e">01 · INPUT</text>
-    <text x="16" y="54" class="title" font-size="17" fill="#ecebe6">6 Cuerdas / JM-24</text>
-    <text x="16" y="78" class="mono" font-size="10.5" fill="#8d8d97">Mouse · Teclado</text>
-    <text x="16" y="95" class="mono" font-size="10.5" fill="#8d8d97">7 Riffs @ BPM real</text>
+    <text x="16" y="24" class="mono" font-size="10" fill="#c8ff2e">01 · FUENTES</text>
+    <text x="16" y="54" class="title" font-size="16" fill="#ecebe6">Vivo &amp; Estudio</text>
+    <text x="16" y="78" class="mono" font-size="10" fill="#8d8d97">Pestaña/PC · Mic · MP3</text>
+    <text x="16" y="95" class="mono" font-size="10" fill="#8d8d97">Beat MPC · Rig JM-24</text>
   </g>
 
-  <!-- Pedal 2: Síntesis -->
+  <!-- Etapa 2: Instrumentos -->
   <g transform="translate(245, 62)">
     <rect width="180" height="118" rx="14" fill="#14141b" stroke="rgba(92,225,255,0.45)"/>
     <circle cx="159" cy="20" r="4" fill="#5ce1ff"/>
-    <text x="16" y="24" class="mono" font-size="10" fill="#5ce1ff">02 · SÍNTESIS</text>
-    <text x="16" y="54" class="title" font-size="17" fill="#ecebe6">Karplus-Strong</text>
-    <text x="16" y="78" class="mono" font-size="10.5" fill="#8d8d97">Cuerda física +</text>
-    <text x="16" y="95" class="mono" font-size="10.5" fill="#8d8d97">Dual-Osc Synth</text>
+    <text x="16" y="24" class="mono" font-size="10" fill="#5ce1ff">02 · MOTOR AUDIO</text>
+    <text x="16" y="54" class="title" font-size="16" fill="#ecebe6">Samples + Drum</text>
+    <text x="16" y="78" class="mono" font-size="10" fill="#8d8d97">Strat &amp; Acústica MP3</text>
+    <text x="16" y="95" class="mono" font-size="10" fill="#8d8d97">Batería MPC + Choke</text>
   </g>
 
-  <!-- Pedal 3: Amp / Drive -->
+  <!-- Etapa 3: Buses FX -->
   <g transform="translate(465, 62)">
     <rect width="180" height="118" rx="14" fill="#14141b" stroke="rgba(255,181,52,0.45)"/>
     <circle cx="159" cy="20" r="4" fill="#ffb534"/>
-    <text x="16" y="24" class="mono" font-size="10" fill="#ffb534">03 · OVERDRIVE</text>
-    <text x="16" y="54" class="title" font-size="17" fill="#ecebe6">WaveShaper</text>
-    <text x="16" y="78" class="mono" font-size="10.5" fill="#8d8d97">Saturación cálida</text>
-    <text x="16" y="95" class="mono" font-size="10.5" fill="#8d8d97">Cab Filter 4.6 kHz</text>
+    <text x="16" y="24" class="mono" font-size="10" fill="#ffb534">03 · BUSES &amp; FX</text>
+    <text x="16" y="54" class="title" font-size="16" fill="#ecebe6">Amp + Compresor</text>
+    <text x="16" y="78" class="mono" font-size="10" fill="#8d8d97">Saturación valvular</text>
+    <text x="16" y="95" class="mono" font-size="10" fill="#8d8d97">Reverb + Master Comp</text>
   </g>
 
-  <!-- Pedal 4: FX -->
+  <!-- Etapa 4: FFT -->
   <g transform="translate(685, 62)">
     <rect width="180" height="118" rx="14" fill="#14141b" stroke="rgba(179,140,255,0.45)"/>
     <circle cx="159" cy="20" r="4" fill="#b38cff"/>
-    <text x="16" y="24" class="mono" font-size="10" fill="#b38cff">04 · ESPACIO</text>
-    <text x="16" y="54" class="title" font-size="17" fill="#ecebe6">Delay + Comp</text>
-    <text x="16" y="78" class="mono" font-size="10.5" fill="#8d8d97">Echo 250ms · FB 22%</text>
-    <text x="16" y="95" class="mono" font-size="10.5" fill="#8d8d97">DynamicsCompressor</text>
+    <text x="16" y="24" class="mono" font-size="10" fill="#b38cff">04 · TELEMETRÍA</text>
+    <text x="16" y="54" class="title" font-size="16" fill="#ecebe6">Analyser FFT</text>
+    <text x="16" y="78" class="mono" font-size="10" fill="#8d8d97">FFT 2048 · 48 bins</text>
+    <text x="16" y="95" class="mono" font-size="10" fill="#8d8d97">Graves · Med · Agudos</text>
   </g>
 
-  <!-- Pedal 5: Output + Scope -->
+  <!-- Etapa 5: Visualizador 3D -->
   <g transform="translate(905, 62)">
     <rect width="167" height="118" rx="14" fill="#14141b" stroke="rgba(200,255,46,0.55)"/>
     <circle cx="146" cy="20" r="4" fill="#c8ff2e"/>
-    <text x="16" y="24" class="mono" font-size="10" fill="#c8ff2e">05 · OUTPUT</text>
-    <text x="16" y="54" class="title" font-size="17" fill="#ecebe6">Scope LCD</text>
+    <text x="16" y="24" class="mono" font-size="10" fill="#c8ff2e">05 · RENDER 3D</text>
+    <text x="16" y="54" class="title" font-size="16" fill="#ecebe6">Three.js + GLSL</text>
     <path d="M16,84 Q34,68 52,84 T88,84 T124,84 T150,84" fill="none" stroke="#c8ff2e" stroke-width="2"/>
-    <text x="16" y="106" class="mono" font-size="10" fill="#8d8d97">FFT 1024 · Live</text>
+    <text x="16" y="106" class="mono" font-size="10" fill="#8d8d97">24 Ondas · 4 Modelos</text>
   </g>
 </svg>
