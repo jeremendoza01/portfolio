@@ -75,7 +75,7 @@ export default function TerminalModal({
   const [lines, setLines] = useState([
     {
       cls: 'text-[#b9b9c2]',
-      html: `<span style="color:var(--acc)">jere.dev</span> — terminal interactiva (React + Tailwind)\nescribí <span style="color:var(--acc)">help</span> para ver los comandos  <span class="text-[#8d8d97]">(tab autocompleta · ↑↓ historial · esc cierra)</span>\n`,
+      html: `<span style="color:var(--acc)">jere.dev</span> — terminal interactiva (React · Three.js · GSAP · p5.js · Lenis · AOS)\nescribí <span style="color:var(--acc)">help</span> para ver los comandos  <span class="text-[#8d8d97]">(tab autocompleta · ↑↓ historial · esc cierra)</span>\n`,
     },
   ]);
   const [val, setVal] = useState('');
@@ -271,7 +271,7 @@ wa ${link('https://wa.me/542664001759', '+54 266 400-1759')}`,
           </button>
         </div>
 
-        <div ref={bodyRef} className="flex-1 overflow-y-auto whitespace-pre-wrap break-words px-3.5 pb-2 pt-3 font-mono text-[12.5px] leading-relaxed sm:px-5 sm:pt-4 sm:text-[13.5px]">
+        <div ref={bodyRef} data-lenis-prevent className="flex-1 overflow-y-auto whitespace-pre-wrap break-words px-3.5 pb-2 pt-3 font-mono text-[12.5px] leading-relaxed sm:px-5 sm:pt-4 sm:text-[13.5px]">
           {lines.map((l, idx) => (
             <div key={idx} className={l.cls} dangerouslySetInnerHTML={{ __html: l.html }} />
           ))}

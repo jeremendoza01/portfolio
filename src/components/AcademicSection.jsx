@@ -1,10 +1,61 @@
+import { useEffect, useRef } from 'react';
+import { gsap, prefersReducedMotion } from '../lib/motion';
 import { ACADEMIC_PROGRAMS, RELEVANT_SUBJECTS } from '../data/portfolioData';
 
 export default function AcademicSection() {
+  const sectionRef = useRef(null);
+  const barRefs = useRef([]);
+  const metricRefs = useRef([]);
+
+  // GSAP ScrollTrigger: llenado de barras de progreso y count-up de promedios y materias
+  useEffect(() => {
+    if (prefersReducedMotion()) return undefined;
+    const sec = sectionRef.current;
+    if (!sec) return undefined;
+
+    const ctx = gsap.context(() => {
+      barRefs.current.filter(Boolean).forEach((el, idx) => {
+        gsap.from(el, {
+          scaleX: 0,
+          transformOrigin: 'left center',
+          duration: 1.15,
+          delay: idx * 0.14,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: el,
+            start: 'top 90%',
+            once: true,
+          },
+        });
+      });
+
+      metricRefs.current.filter(Boolean).forEach((el) => {
+        const target = parseFloat(el.dataset.target || '0');
+        const decimals = Number(el.dataset.decimals || '0');
+        const obj = { n: 0 };
+        gsap.to(obj, {
+          n: target,
+          duration: 1.15,
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: el,
+            start: 'top 92%',
+            once: true,
+          },
+          onUpdate: () => {
+            el.textContent = decimals > 0 ? obj.n.toFixed(decimals) : String(Math.round(obj.n));
+          },
+        });
+      });
+    }, sec);
+
+    return () => ctx.revert();
+  }, []);
+
   return (
-    <section id="academia" data-state="5" className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(64px,10vh,150px)]">
+    <section ref={sectionRef} id="academia" data-state="5" className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(64px,10vh,150px)]">
       <div
-        data-reveal
+        data-aos="fade-up"
         className="mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
       >
         <span
@@ -22,9 +73,11 @@ export default function AcademicSection() {
       </div>
 
       <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-2">
-        {ACADEMIC_PROGRAMS.map((p) => (
+        {ACADEMIC_PROGRAMS.map((p, idx) => (
           <article
             key={p.title}
+            data-aos="fade-up"
+            data-aos-delay={String(idx * 100)}
             className="flex flex-col rounded-[22px] border border-white/10 bg-gradient-to-b from-[#111116] to-[#0a0a0c] p-6 transition-colors hover:border-[rgba(var(--acc-rgb),0.5)] sm:p-8"
           >
             <div className="flex items-center justify-between gap-2.5 font-mono text-[11.5px] tracking-[0.04em] text-[#8d8d97]">
@@ -44,25 +97,53 @@ export default function AcademicSection() {
                 </span>
               </div>
               <div className="h-2.5 overflow-hidden rounded-full border border-white/10 bg-[#17171e]">
-                <div className="stripe-bar h-full rounded-full" style={{ width: `${p.percent}%` }} />
+                <div
+                  ref={(el) => {
+                    barRefs.current[idx] = el;
+                  }}
+                  className="stripe-bar h-full rounded-full will-change-transform"
+                  style={{ width: `${p.percent}%` }}
+                />
               </div>
             </div>
 
             <div className="mt-6 grid grid-cols-2 gap-3.5 border-t border-white/10 pt-5 font-mono sm:grid-cols-3">
               <div className="flex flex-col gap-1">
-                <span className="font-display text-[clamp(26px,2.6vw,36px)] font-extrabold leading-none" style={{ color: 'var(--acc)' }}>
+                <span
+                  ref={(el) => {
+                    metricRefs.current[idx * 3] = el;
+                  }}
+                  data-target={p.avgNoFails}
+                  data-decimals="2"
+                  className="font-display text-[clamp(26px,2.6vw,36px)] font-extrabold leading-none"
+                  style={{ color: 'var(--acc)' }}
+                >
                   {p.avgNoFails}
                 </span>
                 <span className="text-[10.5px] leading-snug text-[#8d8d97]">promedio sin aplazos</span>
               </div>
               <div className="flex flex-col gap-1">
-                <span className="font-display text-[clamp(26px,2.6vw,36px)] font-extrabold leading-none">
+                <span
+                  ref={(el) => {
+                    metricRefs.current[idx * 3 + 1] = el;
+                  }}
+                  data-target={p.avgWithFails}
+                  data-decimals="2"
+                  className="font-display text-[clamp(26px,2.6vw,36px)] font-extrabold leading-none"
+                >
                   {p.avgWithFails}
                 </span>
                 <span className="text-[10.5px] leading-snug text-[#8d8d97]">promedio con aplazos</span>
               </div>
               <div className="flex flex-col gap-1">
-                <span className="font-display text-[clamp(26px,2.6vw,36px)] font-extrabold leading-none">
+                <span
+                  ref={(el) => {
+                    metricRefs.current[idx * 3 + 2] = el;
+                  }}
+                  data-target={String(p.approved)}
+                  data-decimals="0"
+                  className="font-display text-[clamp(26px,2.6vw,36px)] font-extrabold leading-none"
+                >
                   {p.approved}
                 </span>
                 <span className="text-[10.5px] leading-snug text-[#8d8d97]">materias aprobadas</span>
@@ -73,7 +154,7 @@ export default function AcademicSection() {
       </div>
 
       <div className="mt-[18px] grid grid-cols-1 gap-[18px] lg:grid-cols-[1.3fr_1fr]">
-        <div className="rounded-[22px] border border-white/10 bg-[#111116] p-5 sm:p-7">
+        <div data-aos="fade-right" className="rounded-[22px] border border-white/10 bg-[#111116] p-5 sm:p-7">
           <h4 className="mb-4 font-mono text-[13.5px] font-medium">
             <span style={{ color: 'var(--acc)' }}>#</span> materias relevantes cursadas
           </h4>
@@ -89,7 +170,7 @@ export default function AcademicSection() {
           </ul>
         </div>
 
-        <div className="rounded-[22px] border border-white/10 bg-[#111116] p-5 sm:p-7">
+        <div data-aos="fade-left" className="rounded-[22px] border border-white/10 bg-[#111116] p-5 sm:p-7">
           <div className="flex items-center justify-between gap-2 font-mono text-[11.5px] text-[#8d8d97]">
             <span style={{ color: 'var(--acc)' }}>2014 — 2020</span>
             <span>SECUNDARIO TÉCNICO</span>

@@ -1,97 +1,127 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { gsap, prefersReducedMotion } from '../lib/motion';
 
 const NOTES = ['E', 'A', 'D', 'G', 'B', 'e'];
 
-export default function Loader({ onDone }) {
-  const [step, setStep] = useState(0);
-  const [closing, setClosing] = useState(false);
+export default function Loader({ onStart, onDone }) {
+  const rootRef = useRef(null);
+  const noteRefs = useRef([]);
+  const barRef = useRef(null);
+  const captionRef = useRef(null);
+  const tlRef = useRef(null);
   const [gone, setGone] = useState(false);
 
-  useEffect(() => {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced || sessionStorage.getItem('jm-booted') || window.location.hash) {
+  const finishNow = useCallback(() => {
+    tlRef.current?.kill();
+    const root = rootRef.current;
+    document.body.classList.remove('loading');
+    onDone?.();
+    if (!root) {
       setGone(true);
-      onDone?.();
       return;
     }
+    gsap.to(root, {
+      clipPath: 'inset(0 0 100% 0)',
+      duration: 0.6,
+      ease: 'power4.inOut',
+      onComplete: () => setGone(true),
+    });
+  }, [onDone]);
+
+  useEffect(() => {
+    if (prefersReducedMotion() || sessionStorage.getItem('jm-booted') || window.location.hash) {
+      setGone(true);
+      onDone?.();
+      return undefined;
+    }
+
     sessionStorage.setItem('jm-booted', '1');
     document.body.classList.add('loading');
+    onStart?.();
 
-    let idx = 0;
-    const timers = [];
-    const tick = () => {
-      if (idx < NOTES.length) {
-        idx += 1;
-        setStep(idx);
-        timers.push(setTimeout(tick, 120));
-      } else {
-        timers.push(
-          setTimeout(() => {
-            setClosing(true);
+    const ctx = gsap.context(() => {
+      const notes = noteRefs.current.filter(Boolean);
+      const tl = gsap.timeline({
+        onComplete: () => {
+          document.body.classList.remove('loading');
+          onDone?.();
+          setGone(true);
+        },
+      });
+      tlRef.current = tl;
+
+      tl.set(notes, { y: 10, scale: 0.9, opacity: 0.55 })
+        .set(barRef.current, { scaleX: 0 })
+        .to(notes, {
+          y: -6,
+          scale: 1,
+          opacity: 1,
+          backgroundColor: 'var(--acc)',
+          borderColor: 'var(--acc)',
+          color: '#000000',
+          boxShadow: '0 8px 24px rgba(var(--acc-rgb), 0.35)',
+          duration: 0.28,
+          stagger: 0.1,
+          ease: 'back.out(2.1)',
+        }, 0.12)
+        .to(barRef.current, {
+          scaleX: 1,
+          duration: 0.72,
+          ease: 'power2.inOut',
+        }, 0.12)
+        .to(captionRef.current, {
+          color: 'var(--acc)',
+          duration: 0.22,
+        }, '-=0.1')
+        .to(rootRef.current, {
+          clipPath: 'inset(0 0 100% 0)',
+          duration: 0.72,
+          ease: 'expo.inOut',
+          onStart: () => {
             document.body.classList.remove('loading');
             onDone?.();
-            timers.push(setTimeout(() => setGone(true), 850));
-          }, 220)
-        );
-      }
-    };
-    timers.push(setTimeout(tick, 140));
+          },
+        }, '+=0.18');
+    }, rootRef);
+
     return () => {
-      timers.forEach(clearTimeout);
+      ctx.revert();
       document.body.classList.remove('loading');
     };
-  }, [onDone]);
+  }, [onStart, onDone]);
 
   if (gone) return null;
 
-  const finishNow = () => {
-    setClosing(true);
-    document.body.classList.remove('loading');
-    onDone?.();
-    setTimeout(() => setGone(true), 850);
-  };
-
   return (
     <div
+      ref={rootRef}
       onClick={finishNow}
       aria-hidden="true"
-      className="fixed inset-0 z-[1000] grid place-items-center bg-[#0a0a0c] transition-[clip-path] duration-700"
-      style={{ clipPath: closing ? 'inset(0 0 100% 0)' : 'inset(0 0 0 0)' }}
+      className="fixed inset-0 z-[1000] grid place-items-center bg-[#0a0a0c]"
+      style={{ clipPath: 'inset(0 0 0 0)' }}
     >
       <div className="flex flex-col items-center gap-5">
         <div className="flex gap-2.5 font-mono">
-          {NOTES.map((n, i) => {
-            const on = i < step;
-            return (
-              <span
-                key={n + i}
-                className="grid h-10 w-10 place-items-center rounded-[10px] border text-sm font-bold transition-all duration-200"
-                style={{
-                  borderColor: on ? 'var(--acc)' : 'var(--line-2)',
-                  background: on ? 'var(--acc)' : 'transparent',
-                  color: on ? '#000' : 'var(--mute)',
-                  transform: on ? 'translateY(-4px)' : 'none',
-                  boxShadow: on ? '0 8px 24px rgba(var(--acc-rgb), .3)' : 'none',
-                }}
-              >
-                {n}
-              </span>
-            );
-          })}
+          {NOTES.map((n, i) => (
+            <span
+              key={n + i}
+              ref={(el) => {
+                noteRefs.current[i] = el;
+              }}
+              className="grid h-10 w-10 place-items-center rounded-[10px] border border-white/15 text-sm font-bold text-[#8d8d97]"
+            >
+              {n}
+            </span>
+          ))}
         </div>
         <div className="h-[2px] w-[290px] overflow-hidden rounded bg-white/10">
           <div
-            className="h-full origin-left transition-transform duration-200"
-            style={{
-              background: 'var(--acc)',
-              transform: `scaleX(${step / NOTES.length})`,
-            }}
+            ref={barRef}
+            className="h-full origin-left will-change-transform"
+            style={{ background: 'var(--acc)', transform: 'scaleX(0)' }}
           />
         </div>
-        <p
-          className="font-mono text-xs tracking-widest"
-          style={{ color: step >= NOTES.length ? 'var(--acc)' : 'var(--mute)' }}
-        >
+        <p ref={captionRef} className="font-mono text-xs tracking-widest text-[#8d8d97]">
           afinación estándar · listo
         </p>
       </div>

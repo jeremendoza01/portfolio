@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Lenis from 'lenis';
+import { AOS, ScrollTrigger, getLenis, gsap, prefersReducedMotion, refreshScrollEffects, setLenis } from './lib/motion';
 import { audioRig } from './audio/audioRig';
 import { ACCENTS, FALLBACK_REPOS, GH_USER, REPO_META } from './data/portfolioData';
 import Loader from './components/Loader';
@@ -20,15 +22,19 @@ export default function App() {
   const [accIdx, setAccIdx] = useState(() => +(localStorage.getItem('jm-acc') || 0) % ACCENTS.length);
   const [activeIdx, setActiveIdx] = useState(0);
   const [scrolled, setScrolled] = useState(false);
-  const [progress, setProgress] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(audioRig.enabled);
   const [termOpen, setTermOpen] = useState(false);
+  const [loaderActive, setLoaderActive] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
   const [repos, setRepos] = useState(FALLBACK_REPOS);
   const [repoTotal, setRepoTotal] = useState(25);
 
   const toastTimerRef = useRef(null);
+  const progressBarRef = useRef(null);
+  const scrolledRef = useRef(false);
+  const activeIdxRef = useRef(0);
+  const pendingScrollRef = useRef(null);
 
   const accent = ACCENTS[accIdx];
 
@@ -46,8 +52,8 @@ export default function App() {
   }, [accIdx, accent]);
 
   const cycleAccent = useCallback(() => {
-    setAccIdx((prev) => (prev + 1) % ACCENTS.length);
     const nextIdx = (accIdx + 1) % ACCENTS.length;
+    setAccIdx(nextIdx);
     const nextName = ACCENTS[nextIdx].name;
     showToast(`acento: ${nextName}`);
     return nextName;
@@ -62,15 +68,25 @@ export default function App() {
   }, [showToast]);
 
   const scrollToSection = useCallback((sectionId = 'inicio') => {
-    setScreen('main');
-    setTimeout(() => {
-      if (sectionId && sectionId !== 'inicio') {
-        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+    const runScroll = () => {
+      const lenis = getLenis();
+      const target = sectionId && sectionId !== 'inicio' ? document.getElementById(sectionId) : null;
+      if (lenis && !prefersReducedMotion()) {
+        lenis.scrollTo(target || 0, { duration: 1.05 });
+      } else if (target) {
+        target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       }
-    }, 45);
-  }, []);
+    };
+
+    if (screen !== 'main') {
+      pendingScrollRef.current = sectionId;
+      setScreen('main');
+      return;
+    }
+    runScroll();
+  }, [screen]);
 
   const openStudio = useCallback(() => {
     scrollToSection('inicio');
@@ -81,16 +97,38 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
-  // Scroll tracking + Scroll-Reveal FX compartido (1 solo IntersectionObserver)
+  // Lenis (smooth scroll) + GSAP ScrollTrigger + AOS (reveal on scroll) sincronizados
   useEffect(() => {
-    if (screen !== 'main') return undefined;
+    if (screen !== 'main') {
+      setLenis(null);
+      return undefined;
+    }
 
-    const onScroll = () => {
+    const reduced = prefersReducedMotion();
+
+    AOS.init({
+      duration: 750,
+      easing: 'ease-out-cubic',
+      once: true,
+      offset: 48,
+      disable: () => prefersReducedMotion(),
+    });
+
+    const updateScrollHud = () => {
       const y = window.scrollY;
       const vh = window.innerHeight;
       const max = document.documentElement.scrollHeight - vh;
-      setProgress(max > 0 ? y / max : 0);
-      setScrolled(y > 40);
+      const p = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
+
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${p})`;
+      }
+
+      const nextScrolled = y > 40;
+      if (nextScrolled !== scrolledRef.current) {
+        scrolledRef.current = nextScrolled;
+        setScrolled(nextScrolled);
+      }
 
       const probe = vh * 0.45;
       const els = document.querySelectorAll('[data-state]');
@@ -98,30 +136,82 @@ export default function App() {
       els.forEach((s, k) => {
         if (s.getBoundingClientRect().top <= probe) idx = k;
       });
-      setActiveIdx(idx);
+      if (idx !== activeIdxRef.current) {
+        activeIdxRef.current = idx;
+        setActiveIdx(idx);
+      }
     };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
 
-    const revealEls = document.querySelectorAll('[data-reveal]');
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('revealed');
-            io.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
-    );
-    revealEls.forEach((el) => io.observe(el));
+    let lenis = null;
+    let onTick = null;
+
+    if (!reduced) {
+      lenis = new Lenis({
+        autoRaf: false,
+        lerp: 0.09,
+        smoothWheel: true,
+        syncTouch: false,
+        anchors: true,
+        allowNestedScroll: true,
+      });
+      setLenis(lenis);
+
+      lenis.on('scroll', () => {
+        ScrollTrigger.update();
+        updateScrollHud();
+      });
+
+      onTick = (time) => {
+        lenis.raf(time * 1000);
+      };
+      gsap.ticker.add(onTick);
+      gsap.ticker.lagSmoothing(0);
+    } else {
+      window.addEventListener('scroll', updateScrollHud, { passive: true });
+    }
+
+    const onResize = () => {
+      updateScrollHud();
+      refreshScrollEffects();
+    };
+    window.addEventListener('resize', onResize);
+
+    // Esperar a que el layout y las fuentes estén listas para calibrar offsets
+    updateScrollHud();
+    const rafId = requestAnimationFrame(() => {
+      const pending = pendingScrollRef.current;
+      if (pending) {
+        pendingScrollRef.current = null;
+        const target = pending !== 'inicio' ? document.getElementById(pending) : null;
+        if (lenis) lenis.scrollTo(target || 0, { duration: 1.05, force: true });
+        else if (target) target.scrollIntoView({ behavior: 'auto' });
+        else window.scrollTo(0, 0);
+      }
+      refreshScrollEffects();
+    });
+    const fontsReady = document.fonts?.ready?.then(() => refreshScrollEffects());
 
     return () => {
-      window.removeEventListener('scroll', onScroll);
-      io.disconnect();
+      cancelAnimationFrame(rafId);
+      void fontsReady;
+      window.removeEventListener('resize', onResize);
+      if (onTick) gsap.ticker.remove(onTick);
+      if (lenis) {
+        lenis.destroy();
+        setLenis(null);
+      } else {
+        window.removeEventListener('scroll', updateScrollHud);
+      }
     };
   }, [screen]);
+
+  // Pausar Lenis mientras el Loader o la Terminal están abiertos
+  useEffect(() => {
+    const lenis = getLenis();
+    if (!lenis) return;
+    if (termOpen || loaderActive) lenis.stop();
+    else lenis.start();
+  }, [termOpen, loaderActive]);
 
   // Fetch dinámico de repos de GitHub
   useEffect(() => {
@@ -181,22 +271,26 @@ export default function App() {
       const target = document.querySelector(window.location.hash);
       if (target) {
         setTimeout(() => {
-          document.documentElement.style.scrollBehavior = 'auto';
-          window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY);
-          document.documentElement.style.scrollBehavior = '';
+          const lenis = getLenis();
+          if (lenis) lenis.scrollTo(target, { immediate: true });
+          else window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY);
+          refreshScrollEffects();
         }, 120);
       }
     }
     console.log(
-      '%c JM %c React + Three.js + JAM JDK ',
+      '%c JM %c React + Three.js + GSAP + p5.js + Lenis + AOS ',
       'background:#c8ff2e;color:#000;font-weight:700;padding:4px 6px;border-radius:4px 0 0 4px',
       'background:#111;color:#c8ff2e;padding:4px 6px;border-radius:0 4px 4px 0'
     );
   }, []);
 
+  const handleLoaderStart = useCallback(() => setLoaderActive(true), []);
+  const handleLoaderDone = useCallback(() => setLoaderActive(false), []);
+
   return (
     <>
-      <Loader />
+      <Loader onStart={handleLoaderStart} onDone={handleLoaderDone} />
       <div className="grain" aria-hidden="true" />
       <CustomCursor />
 
@@ -218,8 +312,9 @@ export default function App() {
       {screen === 'main' && (
         <div className="screen-enter">
           <div
-            className="fixed left-0 top-0 z-[800] h-[2px] w-full origin-left"
-            style={{ background: 'var(--acc)', transform: `scaleX(${progress})` }}
+            ref={progressBarRef}
+            className="fixed left-0 top-0 z-[800] h-[2px] w-full origin-left will-change-transform"
+            style={{ background: 'var(--acc)', transform: 'scaleX(0)' }}
             aria-hidden="true"
           />
 
@@ -244,10 +339,10 @@ export default function App() {
             <Marquee />
             <AboutSection repoTotal={repoTotal} />
             <ProjectsSection repos={repos} onToast={showToast} />
-            <MusicSection onOpenAudioLab={openAudioLab} onToast={showToast} />
+            <MusicSection accentHex={accent.hex} onOpenAudioLab={openAudioLab} onToast={showToast} />
             <StackRig accentRgb={accent.rgb} onToast={showToast} />
             <AcademicSection />
-            <ContactSection onToast={showToast} />
+            <ContactSection accentHex={accent.hex} onToast={showToast} />
           </main>
         </div>
       )}

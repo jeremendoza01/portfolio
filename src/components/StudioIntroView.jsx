@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { gsap, prefersReducedMotion } from '../lib/motion';
 import { audioRig } from '../audio/audioRig';
 import { ALBUMS, ARTIST } from '../data/music';
 
@@ -18,6 +19,7 @@ export default function StudioIntroView({
   const sectionRef = useRef(null);
   const mountRef = useRef(null);
   const sceneRef = useRef(null);
+  const footerRef = useRef(null);
   const pinRefs = useRef({});
   const chordStepRef = useRef(0);
   const leavingRef = useRef(false);
@@ -29,6 +31,40 @@ export default function StudioIntroView({
   useEffect(() => {
     sceneRef.current?.setAccent(accentHex);
   }, [accentHex]);
+
+  // GSAP: entrada escalonada del HUD inferior + parallax sutil al scrollear fuera del Estudio 3D
+  useEffect(() => {
+    if (prefersReducedMotion()) return undefined;
+    const sec = sectionRef.current;
+    const footer = footerRef.current;
+    if (!sec || !footer) return undefined;
+
+    const ctx = gsap.context(() => {
+      gsap.from('[data-studio-stagger]', {
+        y: 22,
+        opacity: 0,
+        duration: 0.78,
+        stagger: 0.08,
+        ease: 'power3.out',
+        delay: 0.2,
+        clearProps: 'transform,opacity',
+      });
+
+      gsap.to(footer, {
+        y: -44,
+        opacity: 0.12,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: sec,
+          start: 'top top',
+          end: 'bottom top',
+          scrub: true,
+        },
+      });
+    }, sec);
+
+    return () => ctx.revert();
+  }, []);
 
   // Pausa Three.js automáticamente cuando el usuario scrollea fuera del Estudio 3D (0% GPU ociosa)
   useEffect(() => {
@@ -283,17 +319,18 @@ export default function StudioIntroView({
 
       {/* PIE HUD: Identidad + Accesos rápidos + Scroll */}
       <footer
+        ref={footerRef}
         data-studio-ui
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-[4] flex flex-wrap items-end justify-between gap-2.5 px-[var(--pad)] pb-[calc(4.75rem+env(safe-area-inset-bottom))] pt-8 sm:gap-4 sm:pb-20 lg:pb-6"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[4] flex flex-wrap items-end justify-between gap-2.5 px-[var(--pad)] pb-[calc(4.75rem+env(safe-area-inset-bottom))] pt-8 will-change-transform sm:gap-4 sm:pb-20 lg:pb-6"
       >
         <div className="max-w-lg">
-          <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[#9a9daa] sm:text-[10.5px] sm:tracking-[0.16em]">
+          <p data-studio-stagger className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[#9a9daa] sm:text-[10.5px] sm:tracking-[0.16em]">
             <span style={{ color: 'var(--acc)' }}>●</span> Jeremías Mendoza · Dev Full Stack &amp; {ARTIST.name}
           </p>
-          <h1 className="mt-0.5 font-display text-[clamp(22px,6vw,38px)] font-extrabold leading-[1.06] tracking-[-0.025em] text-[#ecebe6] sm:mt-1">
+          <h1 data-studio-stagger className="mt-0.5 font-display text-[clamp(22px,6vw,38px)] font-extrabold leading-[1.06] tracking-[-0.025em] text-[#ecebe6] sm:mt-1">
             Bienvenido a mi estudio.
           </h1>
-          <p className="mt-1 text-[12px] leading-relaxed text-[#a0a3b1] sm:mt-1.5 sm:text-[13px]">
+          <p data-studio-stagger className="mt-1 text-[12px] leading-relaxed text-[#a0a3b1] sm:mt-1.5 sm:text-[13px]">
             <span className="sm:hidden">Deslizá en horizontal para mirar o tocá los objetos y a Chimuelo.</span>
             <span className="hidden sm:inline">
               Arrastrá para mirar el cuarto o tocá las <b className="font-medium text-[#ecebe6]">guitarras</b>, los{' '}
@@ -304,7 +341,7 @@ export default function StudioIntroView({
           </p>
         </div>
 
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 font-mono text-[10.5px] sm:gap-2 sm:text-[11px]">
+        <div data-studio-stagger className="pointer-events-auto flex flex-wrap items-center gap-1.5 font-mono text-[10.5px] sm:gap-2 sm:text-[11px]">
           <button
             type="button"
             onClick={() => triggerHotspot('audio')}

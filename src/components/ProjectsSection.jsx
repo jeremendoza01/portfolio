@@ -1,41 +1,59 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { gsap, prefersReducedMotion, refreshScrollEffects } from '../lib/motion';
 import { GH_REPOS_URL, LANG_COLORS } from '../data/portfolioData';
 
-function TiltCard({ className = '', children }) {
+function TiltCard({ className = '', delay = 0, children }) {
   const ref = useRef(null);
+  const tiltApiRef = useRef(null);
+
+  useEffect(() => {
+    const card = ref.current;
+    if (!card || prefersReducedMotion() || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      return undefined;
+    }
+    gsap.set(card, { transformPerspective: 1100 });
+    const rxTo = gsap.quickTo(card, 'rotationX', { duration: 0.35, ease: 'power3.out' });
+    const ryTo = gsap.quickTo(card, 'rotationY', { duration: 0.35, ease: 'power3.out' });
+    tiltApiRef.current = { rxTo, ryTo };
+    return () => {
+      tiltApiRef.current = null;
+      gsap.killTweensOf(card);
+    };
+  }, []);
 
   const onMove = (e) => {
-    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     const card = ref.current;
-    if (!card) return;
+    if (!card || !tiltApiRef.current) return;
     const r = card.getBoundingClientRect();
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
     card.style.setProperty('--mx', `${x}px`);
     card.style.setProperty('--my', `${y}px`);
-    card.style.setProperty('--rx', `${((0.5 - y / r.height) * 5).toFixed(2)}deg`);
-    card.style.setProperty('--ry', `${((x / r.width - 0.5) * 5).toFixed(2)}deg`);
-    card.classList.add('tilting');
+    tiltApiRef.current.rxTo((0.5 - y / r.height) * 5.5);
+    tiltApiRef.current.ryTo((x / r.width - 0.5) * 5.5);
   };
 
   const onLeave = () => {
-    const card = ref.current;
-    if (!card) return;
-    card.classList.remove('tilting');
-    card.style.setProperty('--rx', '0deg');
-    card.style.setProperty('--ry', '0deg');
+    tiltApiRef.current?.rxTo(0);
+    tiltApiRef.current?.ryTo(0);
   };
 
   return (
-    <article
-      ref={ref}
-      onPointerMove={onMove}
-      onPointerLeave={onLeave}
-      data-cursor="explorar"
-      className={`pcard group relative flex flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#111116] ${className}`}
+    <div
+      data-aos="fade-up"
+      data-aos-delay={String(delay)}
+      className={`flex ${className}`}
     >
-      {children}
-    </article>
+      <article
+        ref={ref}
+        onPointerMove={onMove}
+        onPointerLeave={onLeave}
+        data-cursor="explorar"
+        className="pcard group relative flex w-full flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#111116]"
+      >
+        {children}
+      </article>
+    </div>
   );
 }
 
@@ -141,10 +159,15 @@ export default function ProjectsSection({ repos, onToast }) {
     setExpanded(false);
   }, [lang]);
 
+  // Recalibrar AOS y ScrollTrigger cuando cambia la altura del archivo de repos
+  useEffect(() => {
+    refreshScrollEffects();
+  }, [expanded, lang, repos.length]);
+
   return (
     <section id="proyectos" data-state="2" className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(64px,10vh,150px)]">
       <div
-        data-reveal
+        data-aos="fade-up"
         className="mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
       >
         <span className="grid h-11 w-11 flex-none place-items-center self-center rounded-full border font-mono text-[13px]" style={{ borderColor: 'var(--acc)', color: 'var(--acc)' }}>
@@ -256,7 +279,7 @@ export default function ProjectsSection({ repos, onToast }) {
         </TiltCard>
 
         {/* P-02 Simulador de Autómatas UNViMe */}
-        <TiltCard>
+        <TiltCard delay={80}>
           <div className="pvis-grid relative h-[195px] overflow-hidden border-b border-white/10 sm:h-[230px]">
             <svg viewBox="0 0 300 180" className="block h-full w-full" aria-hidden="true">
               <defs>
@@ -338,7 +361,7 @@ export default function ProjectsSection({ repos, onToast }) {
         </TiltCard>
 
         {/* P-03 Simbiosis Geo */}
-        <TiltCard>
+        <TiltCard delay={40}>
           <div className="pvis-grid relative h-[195px] overflow-hidden border-b border-white/10 sm:h-[230px]">
             <TopoSvg />
             <span className="absolute bottom-3 left-3.5 rounded-md bg-[#0a0a0c]/80 px-2 py-0.5 font-mono text-[10.5px] text-[#8d8d97]">
@@ -391,7 +414,7 @@ export default function ProjectsSection({ repos, onToast }) {
         </TiltCard>
 
         {/* P-04 TP3: Ordenamiento y Estructuras sobre 100 Millones de Datos */}
-        <TiltCard className="md:col-span-2">
+        <TiltCard className="md:col-span-2" delay={100}>
           <div className="pvis-grid grid min-h-[210px] grid-cols-1 items-center gap-4 overflow-hidden border-b border-white/10 p-4 sm:h-[230px] sm:grid-cols-[1.15fr_1fr] sm:p-6">
             <div className="grid gap-2.5 font-mono text-[12px]">
               {[
@@ -486,7 +509,7 @@ export default function ProjectsSection({ repos, onToast }) {
         </TiltCard>
 
         {/* P-05 Sistema de Trabajadores */}
-        <TiltCard>
+        <TiltCard delay={40}>
           <div className="pvis-grid flex h-[195px] flex-col justify-end gap-3.5 overflow-hidden border-b border-white/10 p-5 sm:h-[230px]">
             <div className="flex h-[140px] items-end gap-2">
               {[
@@ -553,7 +576,7 @@ export default function ProjectsSection({ repos, onToast }) {
         </TiltCard>
 
         {/* P-06 Perritos Aleatorios */}
-        <TiltCard>
+        <TiltCard delay={90}>
           <div className="pvis-grid relative grid h-[195px] place-items-center overflow-hidden border-b border-white/10 sm:h-[230px]">
             <pre
               className={`max-w-full overflow-hidden px-3 font-mono text-[11px] leading-6 text-[#8d8d97] transition-opacity duration-300 sm:text-xs sm:leading-7 ${
@@ -650,32 +673,34 @@ export default function ProjectsSection({ repos, onToast }) {
         </TiltCard>
 
         {/* CTA GitHub Repositories */}
-        <a
-          href={GH_REPOS_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-cursor="github"
-          style={{ background: 'var(--acc)', borderColor: 'var(--acc)' }}
-          className="group flex min-h-[320px] flex-col justify-between rounded-[22px] border p-7 text-black"
-        >
-          <div className="flex items-center justify-between">
-            <i className="bx bxl-github text-[64px] transition-transform duration-500 group-hover:-rotate-12 group-hover:scale-110" />
-            <span className="rounded-full border border-black/20 bg-black/10 px-3 py-1 font-mono text-xs font-bold">
-              {repos.length}+ repos
+        <div data-aos="fade-up" data-aos-delay="140" className="flex">
+          <a
+            href={GH_REPOS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-cursor="github"
+            style={{ background: 'var(--acc)', borderColor: 'var(--acc)' }}
+            className="group flex min-h-[320px] w-full flex-col justify-between rounded-[22px] border p-7 text-black"
+          >
+            <div className="flex items-center justify-between">
+              <i className="bx bxl-github text-[64px] transition-transform duration-500 group-hover:-rotate-12 group-hover:scale-110" />
+              <span className="rounded-full border border-black/20 bg-black/10 px-3 py-1 font-mono text-xs font-bold">
+                {repos.length}+ repos
+              </span>
+            </div>
+            <span className="font-display text-[clamp(28px,2.8vw,42px)] font-extrabold leading-[0.98] tracking-[-0.03em]">
+              Todos los
+              <br />
+              repositorios
+              <br />
+              en GitHub
             </span>
-          </div>
-          <span className="font-display text-[clamp(28px,2.8vw,42px)] font-extrabold leading-[0.98] tracking-[-0.03em]">
-            Todos los
-            <br />
-            repositorios
-            <br />
-            en GitHub
-          </span>
-          <span className="flex items-center justify-between font-mono text-sm font-bold">
-            github.com/jeremendoza01
-            <i className="bx bx-right-top-arrow-circle text-[26px] transition-transform duration-300 group-hover:rotate-45" />
-          </span>
-        </a>
+            <span className="flex items-center justify-between font-mono text-sm font-bold">
+              github.com/jeremendoza01
+              <i className="bx bx-right-top-arrow-circle text-[26px] transition-transform duration-300 group-hover:rotate-45" />
+            </span>
+          </a>
+        </div>
       </div>
 
       {/* Archivo completo de repositorios de GitHub con link directo en cada uno */}

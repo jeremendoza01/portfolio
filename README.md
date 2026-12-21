@@ -10,6 +10,9 @@
   </a>
   <img src="https://img.shields.io/badge/React-19-0a0a0c?style=for-the-badge&logo=react&logoColor=c8ff2e&labelColor=111116" alt="React 19" />
   <img src="https://img.shields.io/badge/Three.js-WebGL_%2B_GLSL-0a0a0c?style=for-the-badge&logo=threedotjs&logoColor=ecebe6&labelColor=111116" alt="Three.js" />
+  <img src="https://img.shields.io/badge/GSAP-ScrollTrigger-0a0a0c?style=for-the-badge&logo=greensock&logoColor=88ce02&labelColor=111116" alt="GSAP ScrollTrigger" />
+  <img src="https://img.shields.io/badge/p5.js-Generative_Art-0a0a0c?style=for-the-badge&logo=p5dotjs&logoColor=ed225d&labelColor=111116" alt="p5.js" />
+  <img src="https://img.shields.io/badge/Lenis_%2B_AOS-Smooth_Scroll-0a0a0c?style=for-the-badge&labelColor=111116&color=34f5ff" alt="Lenis + AOS" />
   <img src="https://img.shields.io/badge/Tailwind_CSS-v4-0a0a0c?style=for-the-badge&logo=tailwindcss&logoColor=5ce1ff&labelColor=111116" alt="Tailwind CSS v4" />
   <img src="https://img.shields.io/badge/Vite-6-0a0a0c?style=for-the-badge&logo=vite&logoColor=ffd43b&labelColor=111116" alt="Vite 6" />
   <img src="https://img.shields.io/badge/Web_Audio_API-FFT_2048-0a0a0c?style=for-the-badge&logo=audiomack&logoColor=b38cff&labelColor=111116" alt="Web Audio API" />
@@ -38,12 +41,25 @@
 | :--- | :--- | :--- |
 | **🏠 01 · Estudio 3D Interactivo** | Habitación 3D en tiempo real con **dos guitarras reales colgadas** (Zaion Stratocaster + acústica cutaway roja tocable), **5 portadas de Rock Argentino** (*La Renga*, *Pappo's Blues*, *Clics Modernos*, *Oktubre*, *Divididos*) con firmas sonoras, tocadiscos, mate cebable y **Chimuelo** 🐾 (sigue el cursor/ovillo y ronronea al acariciarlo). Se pausa automáticamente al scrollear fuera de vista. | `Three.js` + `Raycaster` + `IntersectionObserver` |
 | **🌌 Audio Lab 3D** | Pantalla inmersiva dedicada con **4 modelos 3D intercambiables**, **24 ondas concéntricas** por banda de frecuencia, partículas que saltan al ritmo, **4 vistas de cámara**, **Modo Cine**, **Beat Maker 3×16 con Swing MPC** y captura de **Audio de Pestaña / PC**, MP3/WAV y Micrófono. | `Three.js` + `GLSL Shaders` + `Web Audio FFT` |
-| **🪪 02 · Sobre mí & Dev Pass** | Presentación con revelado palabra por palabra al scroll, métricas en vivo de GitHub, experiencia laboral y credencial holográfica *All Access Dev Pass*. | `React 19` + `CSS Custom Properties` |
-| **⚡ 03 · Proyectos & GitHub Live** | Bento grid 3D con *spotlight* radial, 6 proyectos destacados con enlaces directos a repos y demos (*Task Tracker To-Do v5*, *Simulador de Autómatas UNViMe*, *Simbiosis Geo*, *Algoritmos 100M*, *Sistema de Trabajadores*, *Perritos Aleatorios* con `fetch` en vivo) + archivo completo sincronizado con la API de GitHub filtrable por lenguaje. | `GitHub REST API` + `React Hooks` |
-| **🎧 04 · Música · JAM JDK** | Catálogo propio de **6 álbumes y 10 singles** publicados en Spotify, con reproductor embebido bajo demanda y accesos a Spotify y Linktree. | `Spotify Embed` + Lazy Loading |
-| **🎹 05 · Stack (Rig JM-24)** | Teclado interactivo de **24 herramientas del stack** tocable con mouse, táctil (scroll horizontal nativo) o teclado (`Z–M` y `Q–U`), osciloscopio LCD en vivo y selector entre **guitarra eléctrica Strat** y **acústica roja**. | `Web Audio API` + `HTML5 Canvas` |
-| **🎓 06 · Historia Académica** | Avance de carrera, promedios y materias clave en **Ingeniería en Sistemas de Información** y **Analista Universitario en Sistemas** (UNViMe) + secundario técnico. | `Data-driven UI` |
-| **📬 07 · Contacto & CLI (`Ctrl+K`)** | Título con peso de fuente variable reactivo al cursor, email copiable en un click, reloj en vivo de Villa Mercedes (`GMT-3`), descarga de CV y terminal embebida. | `Variable Fonts` + `Custom CLI Parser` |
+| **🪪 02 · Sobre mí & Dev Pass** | Presentación con revelado palabra por palabra al scroll, contadores animados, experiencia laboral y credencial holográfica *All Access Dev Pass* con parallax y tilt 3D. | `GSAP ScrollTrigger` + `AOS` |
+| **⚡ 03 · Proyectos & GitHub Live** | Bento grid 3D con *spotlight* radial y tilt suavizado, 6 proyectos destacados con enlaces directos a repos y demos (*Task Tracker To-Do v5*, *Simulador de Autómatas UNViMe*, *Simbiosis Geo*, *Algoritmos 100M*, *Sistema de Trabajadores*, *Perritos Aleatorios* con `fetch` en vivo) + archivo completo sincronizado con la API de GitHub filtrable por lenguaje. | `GitHub REST API` + `GSAP quickTo` + `AOS` |
+| **🎧 04 · Música · JAM JDK** | Catálogo propio de **6 álbumes y 10 singles** publicados en Spotify, con reproductor embebido bajo demanda, accesos a Spotify/Linktree y **sintetizador visual generativo en `p5.js`** (*Cuerdas*, *Flujo Perlin* y *Lissajous*) reactivo al cursor y al audio. | `Spotify Embed` + `p5.js` + `Web Audio FFT` |
+| **🎹 05 · Stack (Rig JM-24)** | Teclado interactivo de **24 herramientas del stack** tocable con mouse, táctil (scroll horizontal nativo) o teclado (`Z–M` y `Q–U`), osciloscopio LCD en vivo, selector entre **guitarra eléctrica Strat** y **acústica roja**, y barras de idiomas animadas. | `Web Audio API` + `HTML5 Canvas` + `GSAP` |
+| **🎓 06 · Historia Académica** | Avance de carrera con barras animadas, count-up de promedios y materias clave en **Ingeniería en Sistemas de Información** y **Analista Universitario en Sistemas** (UNViMe) + secundario técnico. | `GSAP ScrollTrigger` + `AOS` |
+| **📬 07 · Contacto & CLI (`Ctrl+K`)** | Fondo de grilla magnética interactiva en `p5.js`, título con peso de fuente variable reactivo al cursor, email copiable en un click, reloj en vivo de Villa Mercedes (`GMT-3`), descarga de CV y terminal embebida. | `p5.js` + `Variable Fonts` + `Custom CLI Parser` |
+
+<img src="./docs/divider.svg" alt="" width="100%" />
+
+## ✨ Animaciones, scroll y arte generativo
+
+El pipeline de movimiento está centralizado en [`src/lib/motion.js`](./src/lib/motion.js), respeta `prefers-reduced-motion` y separa `p5`, `three` y `motion` (`gsap` + `lenis` + `aos`) en chunks independientes:
+
+- **Lenis (`lenis`):** scroll suave sincronizado al ticker de `GSAP` (`autoRaf: false`, `anchors: true`, `allowNestedScroll: true`), pausado automáticamente durante el `Loader` o al abrir la terminal, y desmontado en **Audio Lab 3D** para no interferir con la órbita/zoom 3D. Los contenedores con scroll propio usan `data-lenis-prevent`.
+- **GSAP + ScrollTrigger (`gsap`):** timeline de afinación en el `Loader`, entrada y parallax del HUD del Estudio 3D, `Marquee` reactivo a `lenis.velocity` con `quickTo`, revelado palabra por palabra en *Sobre mí*, tilt 3D en Dev Pass y tarjetas de proyectos, contadores numéricos y llenado animado de barras de progreso.
+- **AOS (`aos`):** animaciones de entrada al hacer scroll (`once: true`), recalibradas dinámicamente con `refreshScrollEffects()` al expandir/filtrar repositorios o cambiar de pestaña en *Música*.
+- **p5.js (`p5` v2.4.0, lazy-loaded):**
+  - [`P5SoundCanvas.jsx`](./src/components/P5SoundCanvas.jsx) en la sección *Música*: 3 modos interactivos (**Cuerdas** de guitarra tocables con física amortiguada y audio real cuando el sonido está activo, **Flujo Perlin** de partículas y curvas **Lissajous**), sincronizados con la paleta de acento y `audioRig`, con autopausa fuera de vista mediante `IntersectionObserver`.
+  - [`P5AmbientField.jsx`](./src/components/P5AmbientField.jsx) en *Contacto*: grilla de puntos reactiva al puntero con autopausa fuera del viewport.
 
 <img src="./docs/divider.svg" alt="" width="100%" />
 
@@ -134,6 +150,8 @@ jere@portfolio:~$ cv               # descarga el CV en PDF
 │   │   ├── Loader.jsx                  # Afinador de entrada E-A-D-G-B-e
 │   │   ├── Marquee.jsx                 # Cinta tipográfica reactiva al scroll
 │   │   ├── MusicSection.jsx            # Catálogo JAM JDK (álbumes, singles y reproductor Spotify)
+│   │   ├── P5AmbientField.jsx          # Fondo generativo magnético en p5.js (Contacto)
+│   │   ├── P5SoundCanvas.jsx           # Sketch interactivo p5.js: Cuerdas, Flujo Perlin y Lissajous
 │   │   ├── ProjectsSection.jsx         # Bento grid 3D + Perritos API + archivo GitHub live
 │   │   ├── StackRig.jsx                # Rig JM-24 de 24 teclas con osciloscopio LCD
 │   │   ├── StudioIntroView.jsx         # Hero del Estudio 3D con pines HUD y controles táctiles
@@ -142,6 +160,8 @@ jere@portfolio:~$ cv               # descarga el CV en PDF
 │   ├── data/
 │   │   ├── music.js                    # Discografía de JAM JDK (Spotify / Linktree)
 │   │   └── portfolioData.js            # Acordes, paletas, stack de 24 teclas, experiencia, academia y repos
+│   ├── lib/
+│   │   └── motion.js                   # Coordinación GSAP ScrollTrigger + Lenis + AOS
 │   ├── three/
 │   │   ├── CymaticAudioScene.js        # Escena Audio Lab: 4 modelos 3D, 24 ondas, partículas y shaders GLSL
 │   │   ├── StudioRoomScene.js          # Habitación Estudio 3D interactiva con iluminación y encuadre adaptativo
@@ -211,6 +231,6 @@ npm run preview
   </a>
 </p>
 
-<sub>Hecho a mano con <b>React 19 + Three.js + Tailwind CSS v4 + Rock Argentino</b> · Villa Mercedes, San Luis, Argentina</sub>
+<sub>Hecho a mano con <b>React 19 + Three.js + GSAP + p5.js + Lenis + AOS + Tailwind CSS v4 + Rock Argentino</b> · Villa Mercedes, San Luis, Argentina</sub>
 
 </div>

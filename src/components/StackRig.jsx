@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { gsap, prefersReducedMotion } from '../lib/motion';
 import { audioRig } from '../audio/audioRig';
 import { BLACK_KEYS, SOFT_SKILLS, STACK_CATS, WHITE_KEYS } from '../data/portfolioData';
 
@@ -12,6 +13,7 @@ const CAT_COLOR = {
 export default function StackRig({ accentRgb, onToast }) {
   const sectionRef = useRef(null);
   const scopeRef = useRef(null);
+  const langBarRefs = useRef([]);
   const accentRgbRef = useRef(accentRgb);
   accentRgbRef.current = accentRgb;
 
@@ -165,6 +167,28 @@ export default function StackRig({ accentRgb, onToast }) {
     };
   }, []);
 
+  // GSAP ScrollTrigger para barras de idiomas
+  useEffect(() => {
+    if (prefersReducedMotion()) return undefined;
+    const sec = sectionRef.current;
+    if (!sec) return undefined;
+    const ctx = gsap.context(() => {
+      gsap.from(langBarRefs.current.filter(Boolean), {
+        scaleX: 0,
+        transformOrigin: 'left center',
+        duration: 1.0,
+        stagger: 0.14,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: langBarRefs.current[0],
+          start: 'top 90%',
+          once: true,
+        },
+      });
+    }, sec);
+    return () => ctx.revert();
+  }, []);
+
   const toggleMode = () => {
     const next = audioRig.mode === 'guitar' ? 'acoustic' : 'guitar';
     audioRig.setMode(next);
@@ -183,7 +207,7 @@ export default function StackRig({ accentRgb, onToast }) {
       className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(64px,10vh,150px)]"
     >
       <div
-        data-reveal
+        data-aos="fade-up"
         className="mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
       >
         <span
@@ -200,14 +224,15 @@ export default function StackRig({ accentRgb, onToast }) {
         </span>
       </div>
 
-      <p data-reveal className="mb-10 max-w-[780px] text-[clamp(17px,1.55vw,20px)] text-[#8d8d97]">
+      <p data-aos="fade-up" data-aos-delay="60" className="mb-10 max-w-[780px] text-[clamp(17px,1.55vw,20px)] text-[#8d8d97]">
         Mis herramientas, en forma de instrumento. <b className="text-[#ecebe6]">Tocá las teclas</b> (o usá tu teclado:{' '}
         <kbd>Z</kbd>–<kbd>M</kbd> y <kbd>Q</kbd>–<kbd>U</kbd>) y alterná entre{' '}
         <b className="text-[#ecebe6]">guitarra eléctrica Strat</b> o <b className="text-[#ecebe6]">guitarra acústica</b>.
       </p>
 
       <div
-        data-reveal
+        data-aos="fade-up"
+        data-aos-delay="100"
         className="rounded-[28px] border border-white/15 p-[clamp(16px,2.4vw,30px)]"
         style={{
           background: 'linear-gradient(180deg, #1a1a21, #111116)',
@@ -262,7 +287,7 @@ export default function StackRig({ accentRgb, onToast }) {
           <span>Tocá cualquier tecla para probar el stack</span>
           <span>← deslizá →</span>
         </div>
-        <div className="overflow-x-auto touch-pan-x rounded-[14px] pb-1.5">
+        <div data-lenis-prevent className="overflow-x-auto touch-pan-x rounded-[14px] pb-1.5">
           <div className="relative flex h-[200px] min-w-[820px] select-none rounded-xl bg-[#050507] px-0.5 pt-1.5 sm:h-[260px] sm:min-w-[860px]">
             {WHITE_KEYS.map((k) => (
               <button
@@ -318,7 +343,7 @@ export default function StackRig({ accentRgb, onToast }) {
 
       {/* Habilidades blandas e idiomas */}
       <div className="mt-[18px] grid grid-cols-1 gap-[18px] lg:grid-cols-[1.3fr_1fr]">
-        <div className="rounded-[22px] border border-white/10 bg-[#111116] p-5 sm:p-7">
+        <div data-aos="fade-right" className="rounded-[22px] border border-white/10 bg-[#111116] p-5 sm:p-7">
           <h3 className="mb-4 font-mono text-sm font-medium">
             <span style={{ color: 'var(--acc)' }}>#</span> habilidades blandas
           </h3>
@@ -333,21 +358,33 @@ export default function StackRig({ accentRgb, onToast }) {
             ))}
           </ul>
         </div>
-        <div className="rounded-[22px] border border-white/10 bg-[#111116] p-5 sm:p-7">
+        <div data-aos="fade-left" className="rounded-[22px] border border-white/10 bg-[#111116] p-5 sm:p-7">
           <h3 className="mb-4 font-mono text-sm font-medium">
             <span style={{ color: 'var(--acc)' }}>#</span> idiomas
           </h3>
           <div className="mb-3.5 grid grid-cols-[64px_1fr_76px] items-center gap-2.5 text-sm font-semibold sm:grid-cols-[75px_1fr_85px] sm:gap-3.5 sm:text-base">
             <span>Español</span>
             <div className="h-1.5 overflow-hidden rounded-full bg-[#17171e]">
-              <div className="h-full w-full rounded-full" style={{ background: 'var(--acc)' }} />
+              <div
+                ref={(el) => {
+                  langBarRefs.current[0] = el;
+                }}
+                className="h-full w-full rounded-full"
+                style={{ background: 'var(--acc)' }}
+              />
             </div>
             <span className="text-right font-mono text-xs font-normal text-[#8d8d97]">nativo</span>
           </div>
           <div className="grid grid-cols-[64px_1fr_76px] items-center gap-2.5 text-sm font-semibold sm:grid-cols-[75px_1fr_85px] sm:gap-3.5 sm:text-base">
             <span>Inglés</span>
             <div className="h-1.5 overflow-hidden rounded-full bg-[#17171e]">
-              <div className="h-full w-[55%] rounded-full" style={{ background: 'var(--acc)' }} />
+              <div
+                ref={(el) => {
+                  langBarRefs.current[1] = el;
+                }}
+                className="h-full w-[55%] rounded-full"
+                style={{ background: 'var(--acc)' }}
+              />
             </div>
             <span className="text-right font-mono text-xs font-normal text-[#8d8d97]">intermedio</span>
           </div>

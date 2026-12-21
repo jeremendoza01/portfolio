@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import P5AmbientField from './P5AmbientField';
 
 const WORDS = ['¿Construimos', 'algo', 'juntos?'];
 
-export default function ContactSection({ onToast }) {
+export default function ContactSection({ accentHex, onToast }) {
   const secRef = useRef(null);
   const charRefs = useRef([]);
   const [copied, setCopied] = useState(false);
@@ -83,11 +84,13 @@ export default function ContactSection({ onToast }) {
       id="contacto"
       ref={secRef}
       data-state="6"
-      className="relative mx-auto flex min-h-dvh max-w-[1440px] flex-col px-[var(--pad)] pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[clamp(64px,10vh,150px)] lg:pb-10"
+      className="relative mx-auto flex min-h-dvh max-w-[1440px] flex-col overflow-hidden px-[var(--pad)] pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[clamp(64px,10vh,150px)] lg:pb-10"
     >
+      <P5AmbientField accentHex={accentHex} />
+
       <div
-        data-reveal
-        className="mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
+        data-aos="fade-up"
+        className="relative z-[1] mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
       >
         <span
           className="grid h-11 w-11 flex-none place-items-center self-center rounded-full border font-mono text-[13px]"
@@ -102,8 +105,10 @@ export default function ContactSection({ onToast }) {
       </div>
 
       <h3
+        data-aos="fade-up"
+        data-aos-delay="60"
         aria-label="¿Construimos algo juntos?"
-        className="mb-9 max-w-[12ch] font-display text-[clamp(34px,10vw,154px)] font-bold leading-[0.94] tracking-[-0.04em] sm:mb-12 md:font-normal"
+        className="relative z-[1] mb-9 max-w-[12ch] font-display text-[clamp(34px,10vw,154px)] font-bold leading-[0.94] tracking-[-0.04em] sm:mb-12 md:font-normal"
       >
         {WORDS.map((word, wi) => (
           <span key={wi} className="inline-block whitespace-nowrap" aria-hidden="true">
@@ -129,15 +134,17 @@ export default function ContactSection({ onToast }) {
       <button
         type="button"
         onClick={copyMail}
+        data-aos="fade-up"
+        data-aos-delay="120"
         data-cursor="copiar"
         style={copied ? { background: 'var(--acc)', color: '#000', borderColor: 'var(--acc)' } : undefined}
-        className="inline-flex max-w-full items-center gap-2.5 self-start rounded-full border border-white/15 px-4 py-3 font-mono text-[13px] transition-colors hover:border-[var(--acc)] hover:text-[var(--acc)] sm:gap-4 sm:px-7 sm:py-4 sm:text-[clamp(18px,2.5vw,32px)]"
+        className="relative z-[1] inline-flex max-w-full items-center gap-2.5 self-start rounded-full border border-white/15 px-4 py-3 font-mono text-[13px] transition-colors hover:border-[var(--acc)] hover:text-[var(--acc)] sm:gap-4 sm:px-7 sm:py-4 sm:text-[clamp(18px,2.5vw,32px)]"
       >
         <span className="truncate">mjeremiasadriel@gmail.com</span>
         <i className={`bx shrink-0 ${copied ? 'bx-check' : 'bx-copy'}`} />
       </button>
 
-      <div className="mt-6 flex flex-wrap gap-2.5 sm:mt-7 sm:gap-3">
+      <div data-aos="fade-up" data-aos-delay="180" className="relative z-[1] mt-6 flex flex-wrap gap-2.5 sm:mt-7 sm:gap-3">
         {[
           { href: 'https://linkedin.com/in/jeremendoza01/', icon: 'bxl-linkedin', label: 'LinkedIn', cursor: 'linkedin' },
           { href: 'https://github.com/jeremendoza01', icon: 'bxl-github', label: 'GitHub', cursor: 'github' },
@@ -160,7 +167,7 @@ export default function ContactSection({ onToast }) {
         ))}
       </div>
 
-      <footer className="mt-auto flex flex-wrap justify-between gap-3 pt-14 font-mono text-xs text-[#8d8d97] sm:gap-3.5 sm:pt-20">
+      <footer className="relative z-[1] mt-auto flex flex-wrap justify-between gap-3 pt-14 font-mono text-xs text-[#8d8d97] sm:gap-3.5 sm:pt-20">
         <span>© {new Date().getFullYear()} Jeremías Mendoza · hecho con React + Tailwind CSS</span>
         <span className="inline-flex items-center gap-1.5">
           <i className="bx bx-map" /> Villa Mercedes · <b className="font-medium text-[#ecebe6]">{clock}</b>

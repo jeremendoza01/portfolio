@@ -1,12 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { refreshScrollEffects } from '../lib/motion';
 import { ALBUMS, ARTIST, SINGLES } from '../data/music';
+import P5SoundCanvas from './P5SoundCanvas';
 
-export default function MusicSection({ onOpenAudioLab, onToast }) {
+export default function MusicSection({ accentHex, onOpenAudioLab, onToast }) {
   const [tab, setTab] = useState('albums'); // 'albums' | 'singles'
   const [selected, setSelected] = useState(ALBUMS[0]);
   const [playerLoaded, setPlayerLoaded] = useState(false);
 
   const list = tab === 'albums' ? ALBUMS : SINGLES;
+
+  useEffect(() => {
+    refreshScrollEffects();
+  }, [tab]);
 
   const pickRelease = (item) => {
     setSelected(item);
@@ -22,7 +28,7 @@ export default function MusicSection({ onOpenAudioLab, onToast }) {
     >
       {/* Encabezado de sección */}
       <div
-        data-reveal
+        data-aos="fade-up"
         className="mb-[clamp(40px,6.5vh,68px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
       >
         <span
@@ -41,7 +47,8 @@ export default function MusicSection({ onOpenAudioLab, onToast }) {
 
       {/* Cabecera de artista + Reproductor Spotify interactivo */}
       <div
-        data-reveal
+        data-aos="fade-up"
+        data-aos-delay="60"
         className="mb-8 grid grid-cols-1 gap-5 rounded-[24px] border border-white/10 bg-gradient-to-br from-[#12131a] via-[#0e0f15] to-[#0a0a0e] p-4 sm:mb-10 sm:p-6 lg:grid-cols-[1.1fr_1fr] lg:p-8"
       >
         <div className="flex flex-col justify-between gap-6">
@@ -157,7 +164,7 @@ export default function MusicSection({ onOpenAudioLab, onToast }) {
       </div>
 
       {/* Selector Álbumes / Singles */}
-      <div data-reveal className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div data-aos="fade-up" className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-full border border-white/10 bg-[#111116] p-1 font-mono text-xs">
           <button
             type="button"
@@ -194,7 +201,8 @@ export default function MusicSection({ onOpenAudioLab, onToast }) {
 
       {/* Grilla de lanzamientos con efecto vinilo al hover */}
       <div
-        data-reveal
+        data-aos="fade-up"
+        data-aos-delay="60"
         className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6"
       >
         {list.map((item) => {
@@ -249,6 +257,9 @@ export default function MusicSection({ onOpenAudioLab, onToast }) {
           );
         })}
       </div>
+
+      {/* Laboratorio generativo interactivo en p5.js (cuerdas, flujo Perlin y Lissajous) */}
+      <P5SoundCanvas accentHex={accentHex} onToast={onToast} />
     </section>
   );
 }

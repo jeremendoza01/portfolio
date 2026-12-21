@@ -11,6 +11,8 @@ export default defineConfig({
       output: {
         manualChunks: {
           three: ['three'],
+          p5: ['p5'],
+          motion: ['gsap', 'lenis', 'aos'],
         },
       },
     },

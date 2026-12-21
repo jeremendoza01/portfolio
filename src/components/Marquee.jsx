@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { getLenis, gsap, prefersReducedMotion } from '../lib/motion';
 
 const ROW_1 = 'React ✦ Tailwind CSS ✦ JavaScript ✦ TypeScript ✦ Node.js ✦ Express ✦ Python ✦ C ✦ Java ✦ PostgreSQL ✦ MongoDB ✦ MySQL ✦ Docker ✦ Git ✦ ';
 const ROW_2 = 'código limpio ◎ rock argentino & guitarras ◎ construir ◎ desplegar ◎ iterar ◎ código limpio ◎ rock argentino & guitarras ◎ construir ◎ ';
@@ -8,13 +9,15 @@ export default function Marquee() {
   const row2Ref = useRef(null);
 
   useEffect(() => {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) return;
+    if (prefersReducedMotion()) return undefined;
 
     const rows = [
       { el: row1Ref.current, dir: 1, x: 0, w: 1 },
       { el: row2Ref.current, dir: -1, x: 0, w: 1 },
     ];
+
+    const skewTo1 = row1Ref.current ? gsap.quickTo(row1Ref.current, 'skewX', { duration: 0.35, ease: 'power3.out' }) : null;
+    const skewTo2 = row2Ref.current ? gsap.quickTo(row2Ref.current, 'skewX', { duration: 0.35, ease: 'power3.out' }) : null;
 
     const measure = () => {
       rows.forEach((r) => {
@@ -26,27 +29,32 @@ export default function Marquee() {
     document.fonts?.ready.then(measure);
 
     let lastY = window.scrollY;
-    let vel = 0;
-    let raf;
+    let smoothedVel = 0;
 
-    const tick = () => {
-      const y = window.scrollY;
-      vel += (y - lastY - vel) * 0.2;
-      lastY = y;
-      const skew = Math.max(-10, Math.min(10, -vel * 0.2));
+    const tick = (_, deltaTime) => {
+      const dtScale = Math.min(2.5, (deltaTime || 16.67) / 16.67);
+      const lenis = getLenis();
+      const rawVel = lenis ? lenis.velocity : window.scrollY - lastY;
+      lastY = window.scrollY;
+
+      smoothedVel += (rawVel - smoothedVel) * 0.16;
+      const skew = Math.max(-10, Math.min(10, -smoothedVel * 0.18));
+      skewTo1?.(skew);
+      skewTo2?.(skew * -0.75);
+
       rows.forEach((r) => {
         if (!r.el) return;
-        r.x -= (1 + Math.abs(vel) * 0.3) * r.dir;
+        r.x -= (1 + Math.min(8, Math.abs(smoothedVel) * 0.25)) * r.dir * dtScale;
         if (r.x <= -r.w) r.x += r.w;
         if (r.x > 0) r.x -= r.w;
-        r.el.style.transform = `translate3d(${r.x}px,0,0) skewX(${skew}deg)`;
+        gsap.set(r.el, { x: r.x });
       });
-      raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
+
+    gsap.ticker.add(tick);
 
     return () => {
-      cancelAnimationFrame(raf);
+      gsap.ticker.remove(tick);
       window.removeEventListener('resize', measure);
     };
   }, []);
