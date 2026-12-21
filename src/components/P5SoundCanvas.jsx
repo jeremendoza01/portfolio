@@ -66,9 +66,11 @@ export default function P5SoundCanvas({ accentHex = '#c8ff2e', onToast }) {
 
     const reduced = prefersReducedMotion();
     let cancelled = false;
+    let started = false;
     let instance = null;
     let ro = null;
-    let io = null;
+    let visIo = null;
+    let loadIo = null;
 
     // Estado de física para los 3 modos p5.js (compatible con p5 v2.4.0)
     const strings = GUITAR_STRINGS.map((s) => ({
@@ -127,7 +129,13 @@ export default function P5SoundCanvas({ accentHex = '#c8ff2e', onToast }) {
       }
     };
 
-    import('p5').then((mod) => {
+    const boot = () => {
+      if (started || cancelled) return;
+      started = true;
+      loadIo?.disconnect();
+      loadIo = null;
+
+      import('p5').then((mod) => {
       if (cancelled || !mountRef.current) return;
       const P5 = mod.default || mod;
       mount.innerHTML = '';
@@ -399,7 +407,7 @@ export default function P5SoundCanvas({ accentHex = '#c8ff2e', onToast }) {
       p5Ref.current = instance;
 
       // Pausar automáticamente cuando sale del viewport (0% CPU en reposo)
-      io = new IntersectionObserver(
+      visIo = new IntersectionObserver(
         ([entry]) => {
           visibleRef.current = entry.isIntersecting;
           if (!p5Ref.current) return;
@@ -411,7 +419,7 @@ export default function P5SoundCanvas({ accentHex = '#c8ff2e', onToast }) {
         },
         { threshold: 0.08 }
       );
-      io.observe(wrap);
+      visIo.observe(wrap);
 
       if (typeof ResizeObserver !== 'undefined') {
         ro = new ResizeObserver(() => {
@@ -424,12 +432,27 @@ export default function P5SoundCanvas({ accentHex = '#c8ff2e', onToast }) {
         });
         ro.observe(mount);
       }
-    });
+      });
+    };
+
+    // No descargar ni parsear p5.js (~1.2 MB) hasta que el usuario se acerque a esta sección
+    if (typeof IntersectionObserver !== 'undefined') {
+      loadIo = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) boot();
+        },
+        { rootMargin: '450px 0px' }
+      );
+      loadIo.observe(wrap);
+    } else {
+      boot();
+    }
 
     return () => {
       cancelled = true;
       ro?.disconnect();
-      io?.disconnect();
+      visIo?.disconnect();
+      loadIo?.disconnect();
       p5Ref.current = null;
       instance?.remove();
     };

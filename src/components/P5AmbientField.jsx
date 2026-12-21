@@ -23,9 +23,11 @@ export default function P5AmbientField({ accentHex = '#c8ff2e' }) {
 
     const reduced = prefersReducedMotion();
     let cancelled = false;
+    let started = false;
     let instance = null;
     let ro = null;
-    let io = null;
+    let visIo = null;
+    let loadIo = null;
     const pointer = { x: -9999, y: -9999 };
 
     const onPointerMove = (e) => {
@@ -41,7 +43,13 @@ export default function P5AmbientField({ accentHex = '#c8ff2e' }) {
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     document.addEventListener('pointerleave', onPointerLeave);
 
-    import('p5').then((mod) => {
+    const boot = () => {
+      if (started || cancelled) return;
+      started = true;
+      loadIo?.disconnect();
+      loadIo = null;
+
+      import('p5').then((mod) => {
       if (cancelled || !mountRef.current) return;
       const P5 = mod.default || mod;
       mount.innerHTML = '';
@@ -98,7 +106,7 @@ export default function P5AmbientField({ accentHex = '#c8ff2e' }) {
 
       instance = new P5(sketch, mount);
 
-      io = new IntersectionObserver(
+      visIo = new IntersectionObserver(
         ([entry]) => {
           if (!instance) return;
           if (entry.isIntersecting && !reduced) instance.loop();
@@ -106,7 +114,7 @@ export default function P5AmbientField({ accentHex = '#c8ff2e' }) {
         },
         { threshold: 0.02 }
       );
-      io.observe(mount);
+      visIo.observe(mount);
 
       if (typeof ResizeObserver !== 'undefined') {
         ro = new ResizeObserver(() => {
@@ -118,14 +126,29 @@ export default function P5AmbientField({ accentHex = '#c8ff2e' }) {
         });
         ro.observe(mount);
       }
-    });
+      });
+    };
+
+    // No descargar ni parsear p5.js (~1.2 MB) hasta que el usuario se acerque a Contacto
+    if (typeof IntersectionObserver !== 'undefined') {
+      loadIo = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) boot();
+        },
+        { rootMargin: '450px 0px' }
+      );
+      loadIo.observe(mount);
+    } else {
+      boot();
+    }
 
     return () => {
       cancelled = true;
       window.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('pointerleave', onPointerLeave);
       ro?.disconnect();
-      io?.disconnect();
+      visIo?.disconnect();
+      loadIo?.disconnect();
       instance?.remove();
     };
   }, []);

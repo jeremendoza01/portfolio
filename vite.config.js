@@ -9,9 +9,10 @@ export default defineConfig({
     chunkSizeWarningLimit: 650,
     rollupOptions: {
       output: {
+        // Solo forzamos `three` y `motion`; dejamos que `import('p5')` se divida naturalmente
+        // para que Rollup no meta helpers compartidos dentro del chunk de p5 (~1.2 MB).
         manualChunks: {
           three: ['three'],
-          p5: ['p5'],
           motion: ['gsap', 'lenis', 'aos'],
         },
       },

@@ -60,28 +60,28 @@ export default function Loader({ onStart, onDone }) {
           borderColor: 'var(--acc)',
           color: '#000000',
           boxShadow: '0 8px 24px rgba(var(--acc-rgb), 0.35)',
-          duration: 0.28,
-          stagger: 0.1,
+          duration: 0.2,
+          stagger: 0.065,
           ease: 'back.out(2.1)',
-        }, 0.12)
+        }, 0.06)
         .to(barRef.current, {
           scaleX: 1,
-          duration: 0.72,
+          duration: 0.48,
           ease: 'power2.inOut',
-        }, 0.12)
+        }, 0.06)
         .to(captionRef.current, {
           color: 'var(--acc)',
-          duration: 0.22,
-        }, '-=0.1')
+          duration: 0.16,
+        }, '-=0.08')
         .to(rootRef.current, {
           clipPath: 'inset(0 0 100% 0)',
-          duration: 0.72,
+          duration: 0.48,
           ease: 'expo.inOut',
           onStart: () => {
             document.body.classList.remove('loading');
             onDone?.();
           },
-        }, '+=0.18');
+        }, '+=0.08');
     }, rootRef);
 
     return () => {

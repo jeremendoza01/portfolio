@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { refreshScrollEffects } from '../lib/motion';
 import { ALBUMS, ARTIST, SINGLES } from '../data/music';
 import P5SoundCanvas from './P5SoundCanvas';
@@ -10,7 +10,13 @@ export default function MusicSection({ accentHex, onOpenAudioLab, onToast }) {
 
   const list = tab === 'albums' ? ALBUMS : SINGLES;
 
+  const didMountRef = useRef(false);
+
   useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
     refreshScrollEffects();
   }, [tab]);
 

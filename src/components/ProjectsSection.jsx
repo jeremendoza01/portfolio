@@ -159,8 +159,14 @@ export default function ProjectsSection({ repos, onToast }) {
     setExpanded(false);
   }, [lang]);
 
-  // Recalibrar AOS y ScrollTrigger cuando cambia la altura del archivo de repos
+  const didRefreshMountRef = useRef(false);
+
+  // Recalibrar AOS y ScrollTrigger cuando cambia la altura del archivo de repos (omite el 1er montaje)
   useEffect(() => {
+    if (!didRefreshMountRef.current) {
+      didRefreshMountRef.current = true;
+      return;
+    }
     refreshScrollEffects();
   }, [expanded, lang, repos.length]);
 
