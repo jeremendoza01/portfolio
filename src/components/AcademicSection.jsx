@@ -127,19 +127,6 @@ export default function AcademicSection() {
                   ref={(el) => {
                     metricRefs.current[idx * 3 + 1] = el;
                   }}
-                  data-target={p.avgWithFails}
-                  data-decimals="2"
-                  className="font-display text-[clamp(26px,2.6vw,36px)] font-extrabold leading-none"
-                >
-                  {p.avgWithFails}
-                </span>
-                <span className="text-[10.5px] leading-snug text-[#8d8d97]">promedio con aplazos</span>
-              </div>
-              <div className="flex flex-col gap-1">
-                <span
-                  ref={(el) => {
-                    metricRefs.current[idx * 3 + 2] = el;
-                  }}
                   data-target={String(p.approved)}
                   data-decimals="0"
                   className="font-display text-[clamp(26px,2.6vw,36px)] font-extrabold leading-none"
@@ -147,6 +134,19 @@ export default function AcademicSection() {
                   {p.approved}
                 </span>
                 <span className="text-[10.5px] leading-snug text-[#8d8d97]">materias aprobadas</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span
+                  ref={(el) => {
+                    metricRefs.current[idx * 3 + 2] = el;
+                  }}
+                  data-target={String(p.total)}
+                  data-decimals="0"
+                  className="font-display text-[clamp(26px,2.6vw,36px)] font-extrabold leading-none"
+                >
+                  {p.total}
+                </span>
+                <span className="text-[10.5px] leading-snug text-[#8d8d97]">materias del plan</span>
               </div>
             </div>
           </article>

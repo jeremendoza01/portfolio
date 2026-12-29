@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ACADEMIC_PROGRAMS } from '../data/portfolioData';
 
 const esc = (s) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -127,15 +128,18 @@ Creo aplicaciones web con React, Tailwind CSS, Node.js y Express. Mi paso por el
                   asesoramiento comercial, atención y seguimiento de clientes
 <span style="color:var(--acc)">01/2022–08/2022</span>  Encargado de atención y stock · Casa de Repuestos
                   asesoramiento técnico, pedidos, control de stock y facturación`,
-    academia: () => `<span style="color:var(--acc)">Ingeniería en Sistemas de Información</span> · UNViMe (2021–hoy)
-  avance: <b>60%</b> · 27 materias aprobadas
-  promedio: <b>7.22</b> sin aplazos · 6.06 con aplazos
+    academia: () => {
+      const [ing, ana] = ACADEMIC_PROGRAMS;
+      return `<span style="color:var(--acc)">${ing.title}</span> · UNViMe (2021–hoy)
+  avance: <b>${ing.percentText}</b> · ${ing.approved}/${ing.total} materias aprobadas
+  promedio: <b>${ing.avgNoFails}</b> sin aplazos
 
-<span style="color:var(--acc)">Analista Universitario en Sistemas</span> (título intermedio)
-  avance: <b>85.71%</b> · 24 aprobadas (a 4 de finalizar)
-  promedio: <b>7.21</b> sin aplazos · 5.94 con aplazos
+<span style="color:var(--acc)">${ana.title}</span> (título intermedio)
+  avance: <b>${ana.percentText}</b> · ${ana.approved}/${ana.total} aprobadas (${ana.meta} de finalizar)
+  promedio: <b>${ana.avgNoFails}</b> sin aplazos
 
-<span style="color:var(--acc)">Técnico Electromecánico</span> · Esc. Sec. Gdor. Elías Adre (2014–2020)`,
+<span style="color:var(--acc)">Técnico Electromecánico</span> · Esc. Sec. Gdor. Elías Adre (2014–2020)`;
+    },
     proyectos: () => `<span style="color:var(--acc)">P-01</span> Task Tracker (To-Do v5) . ${link('https://github.com/jeremendoza01/To-Do-List-v5', 'repo')} · ${link('https://to-do-list-v5.vercel.app', 'demo')} · React + Context API + Supabase PostgreSQL
 <span style="color:var(--acc)">P-02</span> Simulador Autómatas ..... ${link('https://github.com/jeremendoza01/Simulador-Automatas-UNViMe', 'repo')} · ${link('https://github.com/jeremendoza01/TdC-TP3', 'TdC-TP3')} · C · LL(1) · Thompson · AFD
 <span style="color:var(--acc)">P-03</span> Simbiosis Geo ........... ${link('https://github.com/jeremendoza01/simbiosis', 'repo')} · ${link('https://simbiosis-tau.vercel.app/', 'demo')} · HTML/CSS/JS · GitHub Actions
