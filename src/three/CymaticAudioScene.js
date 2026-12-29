@@ -997,20 +997,8 @@ export class CymaticAudioScene {
       const wasTracked = this.activePointers.has(e.pointerId);
       this.activePointers.delete(e.pointerId);
 
-      if (wasTracked && this.dragging && !this.dragMoved && this.activePointers.size === 0) {
-        const rect = dom.getBoundingClientRect();
-        this.pointerNDC.x = ((e.clientX - rect.left) / (rect.width || 1)) * 2 - 1;
-        this.pointerNDC.y = -((e.clientY - rect.top) / (rect.height || 1)) * 2 + 1;
-        this.raycaster.setFromCamera(this.pointerNDC, this.camera);
-
-        let origin = [0, 0];
-        if (this.raycaster.ray.intersectPlane(this.wavePlane, this.hitPoint)) {
-          const dist = Math.hypot(this.hitPoint.x, this.hitPoint.z);
-          if (dist <= 6.5) origin = [this.hitPoint.x, this.hitPoint.z];
-        }
-        this.triggerPulse(0.95, null, origin);
-        this.onCoreClick?.();
-      }
+      // Un clic simple ya no dispara pulsos: la figura solo reacciona al audio
+      void wasTracked;
 
       if (this.activePointers.size === 1) {
         const [pt] = this.activePointers.values();
