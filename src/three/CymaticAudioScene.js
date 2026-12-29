@@ -10,38 +10,38 @@ export const LAB_CAMERAS = {
   isometric: {
     id: 'isometric',
     label: '01 · Isométrica',
-    radius: 10.4,
+    radius: 10.5,
     theta: 0,
-    phi: 1.04,
+    phi: 1.05,
     fov: 42,
-    target: [0, 0.08, 0],
+    target: [0, -0.06, 0],
   },
   zenith: {
     id: 'zenith',
     label: '02 · Cenital',
     radius: 12.8,
-    theta: 0.02,
+    theta: 0,
     phi: 0.14,
     fov: 45,
-    target: [0, -0.35, 0],
+    target: [0, -0.22, 0],
   },
   low: {
     id: 'low',
     label: '03 · Rasante',
-    radius: 9.2,
-    theta: -0.58,
-    phi: 1.4,
+    radius: 9.8,
+    theta: 0,
+    phi: 1.32,
     fov: 40,
-    target: [0, 0.24, 0],
+    target: [0, -0.02, 0],
   },
   orbital: {
     id: 'orbital',
     label: '04 · Orbital',
-    radius: 9.9,
+    radius: 10.0,
     theta: 0.72,
-    phi: 1.14,
+    phi: 1.12,
     fov: 43,
-    target: [0, 0.12, 0],
+    target: [0, -0.04, 0],
   },
 };
 
@@ -69,7 +69,7 @@ const INNER_EYE_RADIUS = 1.56;
 const WAVE_Y = -0.78;
 const CORE_Y = 0.94;
 const RING_COUNT = 24;
-const RING_SEGMENTS = 160;
+const RING_SEGMENTS = 192;
 
 // ─── SHADER 1: Modelo CHLADNI — Esfera Cimática 3D con Filigrana Nodal Antialiasada ───
 const CHLADNI_SPHERE_VERTEX = /* glsl */ `
@@ -100,9 +100,8 @@ const CHLADNI_SPHERE_VERTEX = /* glsl */ `
               - cos(uM * pi * d.z * s) * cos(uN * pi * d.x * s);
     float harmonic = (fXY + fYZ + fZX) * 0.35;
 
-    // Respiración radial sutil al bombo + micro-relieve armónico Chladni
-    float disp = uBass * 0.032 + uBeatJump * 0.034
-               + harmonic * (uMid * 0.026 + uSnare * 0.028 + uTreble * 0.014);
+    // Respiración radial exclusiva de bombo y bajo (sin influencia de medios/agudos)
+    float disp = uBass * 0.036 + uBeatJump * 0.038 + harmonic * (uBass * 0.022 + uBeatJump * 0.018);
     vec3 displaced = position + normal * disp;
     vec4 mvPos = modelViewMatrix * vec4(displaced, 1.0);
     vViewPos = -mvPos.xyz;
@@ -160,14 +159,14 @@ const CHLADNI_SPHERE_FRAGMENT = /* glsl */ `
     vec3 ivory = vec3(0.98, 0.98, 0.96);
 
     vec3 col = mix(obsidian, titanium, diff1 * 0.85 + diff2 * 0.3);
-    col += ivory * spec * (0.68 + uTreble * 0.45);
-    col = mix(col, mix(ivory, uAccent, 0.68), fresnel * (0.45 + uRms * 0.55 + uBeatJump * 0.35 + uSnare * 0.25));
+    col += ivory * spec * 0.68;
+    col = mix(col, mix(ivory, uAccent, 0.7), fresnel * (0.42 + uBass * 0.42 + uBeatJump * 0.32));
 
-    // Filamentos nodales Chladni principales (bombo/graves) y secundarios (tambor/medios/agudos)
-    float pGlow = primaryNode * (0.68 + uBass * 0.34 + uBeatJump * 0.38);
-    float sGlow = secondaryNode * (0.3 + uMid * 0.4 + uSnare * 0.42 + uTreble * 0.22);
+    // Filamentos nodales Chladni guiados solo por bombo y bajo
+    float pGlow = primaryNode * (0.68 + uBass * 0.38 + uBeatJump * 0.42);
+    float sGlow = secondaryNode * (0.28 + uBass * 0.32 + uBeatJump * 0.22);
     col = mix(col, mix(uAccent, ivory, clamp(0.42 + uBeatJump * 0.24, 0.0, 0.82)), clamp(pGlow, 0.0, 0.94));
-    col += mix(uAccent, ivory, uSnare * 0.28) * sGlow * 0.65;
+    col += uAccent * sGlow * 0.58;
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -241,16 +240,16 @@ const MOIRE_OUTER_FRAGMENT = /* glsl */ `
     vec3 V = normalize(vViewPos);
     float fresnel = pow(1.0 - abs(dot(N, V)), 1.7);
 
-    float density = 14.5 + uMid * 1.0 + uSnare * 1.1;
-    float coord = (vLocalDir.y * 0.92 - vLocalDir.x * 0.38) * density + uTime * 0.85;
+    float density = 14.5 + uBeatJump * 0.9;
+    float coord = (vLocalDir.y * 0.92 - vLocalDir.x * 0.38) * density + uTime * 0.82;
     float fw = max(fwidth(coord), 0.002);
     float bar = smoothstep(0.54 - fw * 1.4, 0.54 + fw * 1.4, fract(coord));
 
     if (bar < 0.05) discard;
 
     vec3 ivory = vec3(0.98, 0.98, 0.96);
-    vec3 col = mix(uAccent, ivory, clamp(0.28 + fresnel * 0.45 + uSnare * 0.42 + uTreble * 0.25, 0.0, 0.95));
-    float alpha = bar * (0.46 + fresnel * 0.42 + uMid * 0.26 + uBeatJump * 0.26 + uSnare * 0.22);
+    vec3 col = mix(uAccent, ivory, clamp(0.28 + fresnel * 0.45 + uBeatJump * 0.25, 0.0, 0.9));
+    float alpha = bar * (0.46 + fresnel * 0.42 + uBeatJump * 0.28);
     gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.96));
   }
 `;
@@ -302,23 +301,22 @@ const EYE_VERTEX_SHADER = /* glsl */ `
                      + sin(length(p + s1) * 10.0 - uTime * 3.2));
 
     float pattern = dot(uModeWeights, vec4(p0, p1, p2, p3));
-    float nodal = 1.0 - smoothstep(0.0, 0.42 + uMid * 0.24 + uSnare * 0.14, abs(pattern));
+    float nodal = 1.0 - smoothstep(0.0, 0.42 + uBass * 0.16, abs(pattern));
     vNodal = nodal;
 
     float edgeDamp = smoothstep(1.0, 0.7, r);
     float bounceShape = 0.45 + 0.55 * sin(aPhase * 1.7 + r * 4.4);
-    float beatBounce = uBeatJump * (0.26 + nodal * 0.46) * bounceShape;
-    float snareRip = uSnare * 0.14 * sin(r * 9.0 - uTime * 6.5) * nodal;
-    float lift = pattern * (0.06 + uBass * 0.22 + uRms * 0.14) * sin(uTime * 2.4 + aPhase * 0.35);
+    float beatBounce = uBeatJump * (0.28 + nodal * 0.48) * bounceShape;
+    float lift = pattern * (0.05 + uBass * 0.24) * sin(uTime * 2.4 + aPhase * 0.35);
 
-    pos.xz *= 1.0 + uBeatJump * 0.035 * edgeDamp;
-    pos.y += (lift + beatBounce + snareRip + nodal * (0.04 + uTreble * 0.12)) * edgeDamp;
-    vJump = clamp(uBeatJump * 0.75 + uSnare * 0.35 + uBass * 0.35, 0.0, 1.0);
+    pos.xz *= 1.0 + uBeatJump * 0.04 * edgeDamp;
+    pos.y += (lift + beatBounce + nodal * (0.03 + uBass * 0.08)) * edgeDamp;
+    vJump = clamp(uBeatJump * 0.82 + uBass * 0.38, 0.0, 1.0);
 
     vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPos;
 
-    gl_PointSize = (1.8 + nodal * 2.6 + uBeatJump * 2.0 + uSnare * 0.9 + uBass * 0.9) * uPixelRatio * (9.5 / max(2.5, -mvPos.z));
+    gl_PointSize = (1.8 + nodal * 2.6 + uBeatJump * 2.1 + uBass * 1.0) * uPixelRatio * (9.5 / max(2.5, -mvPos.z));
   }
 `;
 
@@ -371,22 +369,20 @@ const SKY_PARTICLES_VERTEX = /* glsl */ `
     float energy = 0.0;
     if (aBand < 0.5) {
       jump = uBeatJump * (0.65 + aSeed * 0.65) + uBass * 0.48;
-      energy = clamp(uBeatJump * 0.75 + uBass * 0.6, 0.0, 1.0);
+      energy = clamp(uBeatJump * 0.78 + uBass * 0.6, 0.0, 1.0);
+      float radialBoost = 1.0 + uBeatJump * 0.04;
+      pos.x *= radialBoost;
+      pos.z *= radialBoost;
     } else if (aBand < 1.5) {
-      jump = uMid * (0.55 + aSeed * 0.48) * (0.55 + 0.45 * sin(uTime * 3.0 + aSeed * 12.0))
-           + uSnare * (0.38 + aSeed * 0.32)
-           + uBeatJump * 0.22;
-      energy = clamp(uMid * 0.8 + uSnare * 0.6 + uBeatJump * 0.25, 0.0, 1.0);
+      jump = uMid * (0.58 + aSeed * 0.5) * (0.55 + 0.45 * sin(uTime * 3.0 + aSeed * 12.0))
+           + uSnare * (0.42 + aSeed * 0.34);
+      energy = clamp(uMid * 0.85 + uSnare * 0.65, 0.0, 1.0);
     } else {
-      jump = uTreble * (0.42 + aSeed * 0.45) * (0.5 + 0.5 * cos(uTime * 5.0 + aSeed * 18.0))
-           + uSnare * 0.14;
-      energy = clamp(uTreble * 0.95 + uRms * 0.3, 0.0, 1.0);
+      jump = uTreble * (0.48 + aSeed * 0.5) * (0.5 + 0.5 * cos(uTime * 5.2 + aSeed * 18.0));
+      energy = clamp(uTreble * 1.05, 0.0, 1.0);
     }
 
     pos.y += jump + drift * 0.13;
-    float radialBoost = 1.0 + uBeatJump * 0.035 + uSnare * 0.018;
-    pos.x *= radialBoost;
-    pos.z *= radialBoost;
 
     vBand = aBand;
     vEnergy = energy;
@@ -433,11 +429,10 @@ const STAGE_HALO_FRAGMENT = /* glsl */ `
   varying vec2 vPos;
   void main() {
     float r = length(vPos) / 7.6;
-    float coreGlow = exp(-r * r * 5.6) * (0.26 + uBass * 0.45 + uBeatJump * 0.52 + uRms * 0.25);
-    float ringWave = exp(-pow((r - 0.55) * 4.5, 2.0)) * uSnare * 0.22;
-    float dish = smoothstep(1.0, 0.32, r) * 0.16;
-    vec3 col = mix(vec3(0.05, 0.065, 0.10), uAccent, clamp((coreGlow + ringWave) * 1.6, 0.0, 1.0));
-    float alpha = smoothstep(1.0, 0.7, r) * (dish + (coreGlow + ringWave) * 0.76);
+    float coreGlow = exp(-r * r * 5.8) * (0.24 + uBass * 0.45 + uBeatJump * 0.5);
+    float dish = smoothstep(1.0, 0.34, r) * 0.15;
+    vec3 col = mix(vec3(0.05, 0.065, 0.10), uAccent, clamp(coreGlow * 1.55, 0.0, 1.0));
+    float alpha = smoothstep(1.0, 0.72, r) * (dish + coreGlow * 0.72);
     gl_FragColor = vec4(col, alpha);
   }
 `;
@@ -495,13 +490,13 @@ export class CymaticAudioScene {
     this.snareWavePhase = 0;
     this.torqueVel = 0;
     this.camPunch = 0;
-    this.lastPulseMs = { kick: 0, snare: 0 };
+    this.lastPulseMs = { kick: 0, snare: 0, hat: 0 };
     this.ivoryColor = new THREE.Color('#fbfbf8');
 
     this.pulses = [];
     this.smoothedWave = new Float32Array(RING_SEGMENTS);
     this.ringLevels = new Float32Array(RING_COUNT);
-    this.cubeLevels = new Float32Array(27);
+    this.bassLayerLevels = new Float32Array(3);
     this.polarSegs = 192;
     this.polarSmoothed = new Float32Array(this.polarSegs + 1);
     this.bands = { subBass: 0, bass: 0, lowMid: 0, mid: 0, highMid: 0, treble: 0, rms: 0, centroid: 0.35 };
@@ -670,7 +665,7 @@ export class CymaticAudioScene {
     this.rings = [];
 
     this.bassBaseColor = new THREE.Color('#f4f1e6');
-    this.trebleBaseColor = new THREE.Color('#8ec5e8');
+    this.trebleBaseColor = new THREE.Color('#9ad4fa');
 
     for (let i = 0; i < RING_COUNT; i++) {
       const band = i < 8 ? 'bass' : i < 16 ? 'mid' : 'treble';
@@ -700,10 +695,10 @@ export class CymaticAudioScene {
         band === 'bass' ? this.bassBaseColor : band === 'mid' ? this.accentColor : this.trebleBaseColor;
       const baseOpacity =
         band === 'bass'
-          ? 0.62 - bandLocal * 0.14
+          ? 0.52 - bandLocal * 0.1
           : band === 'mid'
-            ? 0.68 - bandLocal * 0.16
-            : 0.44 - bandLocal * 0.22;
+            ? 0.54 - bandLocal * 0.1
+            : 0.45 - bandLocal * 0.1;
 
       const mat = new THREE.LineBasicMaterial({
         color: baseColor.clone(),
@@ -864,10 +859,9 @@ export class CymaticAudioScene {
         }
       }
     }
-    // Orden radial por frecuencia: sub-graves en el núcleo central → graves/medios en caras/aristas → agudos en vértices
-    const sortedByRadius = [...this.automataCubes].sort((a, b) => a.dist - b.dist || a.iy - b.iy);
-    sortedByRadius.forEach((cube, rank) => {
-      cube.bandIdx = rank;
+    // Capas concéntricas de graves para el Autómata: 0 = núcleo sub-grave, 1 = caras (bombo), 2 = bordes/vértices (bajo)
+    this.automataCubes.forEach((cube) => {
+      cube.bassLayer = cube.dist < 0.5 ? 0 : cube.dist < 1.1 ? 1 : 2;
     });
 
     this.modelRoot.add(gAutomata);
@@ -1130,28 +1124,37 @@ export class CymaticAudioScene {
 
   triggerPulse(strength = 0.85, modePair = null, origin = [0, 0], kind = 'kick') {
     const now = performance.now();
-    const minGap = kind === 'snare' ? 115 : 130;
+    const minGap = kind === 'hat' ? 75 : kind === 'snare' ? 105 : 130;
     if (now - (this.lastPulseMs[kind] || 0) < minGap) return;
     this.lastPulseMs[kind] = now;
 
     const amp = Math.min(0.95, Math.max(0.24, strength));
-    const startR = Array.isArray(origin) ? Math.min(6.0, Math.hypot(origin[0], origin[1])) : 0;
+    // Cada tipo de golpe nace y vive exclusivamente dentro de su propia zona de ondas
+    const zoneStart = kind === 'hat' ? 5.45 : kind === 'snare' ? 3.52 : 1.62;
+    const zoneMaxR = kind === 'hat' ? 7.55 : kind === 'snare' ? 5.54 : 3.65;
+    const customDist = Array.isArray(origin) ? Math.hypot(origin[0], origin[1]) : 0;
+    const startR = kind === 'kick' && customDist > 0.2 ? Math.min(6.0, customDist) : zoneStart;
+
     this.pulses.push({
-      radius: Math.max(kind === 'snare' ? 2.2 : 1.55, startR),
+      radius: startR,
+      maxRadius: kind === 'kick' && startR > 3.65 ? 7.8 : zoneMaxR,
       strength: amp,
-      speed: kind === 'snare' ? 5.6 : 4.6,
+      speed: kind === 'hat' ? 4.9 : kind === 'snare' ? 4.6 : 4.2,
       kind,
     });
-    if (this.pulses.length > 5) this.pulses.shift();
+    if (this.pulses.length > 10) this.pulses.shift();
 
-    if (kind === 'snare') {
-      // Ataque instantáneo en el mismo frame (sin rampa de retraso)
-      this.snarePunch = Math.min(0.82, Math.max(this.snarePunch, amp * 0.62));
-      this.torqueVel = Math.min(1.6, this.torqueVel + amp * 0.55);
+    if (kind === 'hat') {
+      // Solo afecta ondas externas de agudos (nunca la figura central)
+      this.hatSpark = Math.min(0.95, Math.max(this.hatSpark, amp * 0.82));
+    } else if (kind === 'snare') {
+      // Solo afecta ondas intermedias de medios/tambor (nunca la figura central)
+      this.snarePunch = Math.min(0.9, Math.max(this.snarePunch, amp * 0.75));
     } else {
-      // Inyección directa en frame 0 + caída suave (elimina los 70–100 ms de rampa del resorte)
+      // Solo bombo / bajo impulsa la figura central y las ondas internas de graves
       this.beatJump = Math.min(0.72, Math.max(this.beatJump, amp * 0.58));
       this.beatVel = Math.min(2.4, Math.max(this.beatVel, amp * 1.4));
+      this.torqueVel = Math.min(1.5, this.torqueVel + amp * 0.45);
     }
 
     if (Array.isArray(modePair) && modePair.length === 2) {
@@ -1174,7 +1177,9 @@ export class CymaticAudioScene {
 
     const r = Math.max(5.8, this.sph.radius * this.portraitRadiusScale);
     const sinPhi = Math.sin(this.sph.phi);
-    const shiftY = this.cineMode ? 0 : this.portraitShiftY;
+    // Compensa el dock inferior cuando no está en Modo Cine para que figura + ondas queden centradas en el espacio libre
+    const dockShiftY = this.cineMode ? 0 : -0.16;
+    const shiftY = (this.cineMode ? 0 : this.portraitShiftY) + dockShiftY;
     const ty = this.camTarget.y + shiftY;
     this.camera.position.set(
       this.camTarget.x + r * sinPhi * Math.sin(this.sph.theta),
@@ -1184,30 +1189,8 @@ export class CymaticAudioScene {
     this.camera.lookAt(this.camTarget.x, ty, this.camTarget.z);
   }
 
-  updateSmoothedWaveform(rawWave, midLevel) {
-    if (!rawWave || rawWave.length < RING_SEGMENTS) {
-      for (let i = 0; i < RING_SEGMENTS; i++) this.smoothedWave[i] *= 0.88;
-      return;
-    }
-    const step = rawWave.length / RING_SEGMENTS;
-    const react = this.reactivity;
-    for (let i = 0; i < RING_SEGMENTS; i++) {
-      // Ventana suave de 5 muestras para ondas fluidas y limpias sin serruchos
-      let acc = 0;
-      for (let k = -2; k <= 2; k++) {
-        const idx = Math.floor(((i + k + RING_SEGMENTS) % RING_SEGMENTS) * step);
-        acc += (rawWave[idx] - 128) / 128;
-      }
-      const target = (acc / 5) * (0.42 + midLevel * 0.56) * react;
-      const cur = this.smoothedWave[i];
-      // Ataque inmediato para eliminar retraso + decaimiento suave
-      const rate = Math.abs(target) > Math.abs(cur) ? 0.78 : 0.22;
-      this.smoothedWave[i] = cur + (target - cur) * rate;
-    }
-  }
-
   updateConcentricWaves(tel, dt) {
-    const { subBass, bass, mid, treble, rms } = this.bands;
+    const { subBass, bass, mid, treble } = this.bands;
     const bands24 = tel?.bands24;
     const react = this.reactivity;
 
@@ -1216,21 +1199,15 @@ export class CymaticAudioScene {
     const wL = this.modeWeights.z;
     const wI = this.modeWeights.w;
 
-    const srcRad = 3.2;
-    const s1x = Math.cos(this.t * 0.55) * srcRad;
-    const s1z = Math.sin(this.t * 0.55) * srcRad;
-    const s2x = -s1x;
-    const s2z = -s1z;
-
     for (let p = this.pulses.length - 1; p >= 0; p--) {
       const pulse = this.pulses[p];
-      pulse.radius += dt * (pulse.speed || 4.6);
-      pulse.strength *= Math.pow(pulse.kind === 'snare' ? 0.46 : 0.54, dt);
-      if (pulse.radius > 8.0 || pulse.strength < 0.025) this.pulses.splice(p, 1);
+      pulse.radius += dt * (pulse.speed || 4.4);
+      const decayBase = pulse.kind === 'hat' ? 0.52 : pulse.kind === 'snare' ? 0.56 : 0.48;
+      pulse.strength *= Math.pow(decayBase, dt);
+      if (pulse.radius > (pulse.maxRadius || 7.9) || pulse.strength < 0.025) this.pulses.splice(p, 1);
     }
 
-    const nHarm = Math.round(this.currentN);
-    const mHarm = Math.round(this.currentM);
+    const nHarm = Math.max(2, Math.min(6, Math.round(this.currentN)));
 
     for (let r = 0; r < this.rings.length; r++) {
       const ring = this.rings[r];
@@ -1238,7 +1215,8 @@ export class CymaticAudioScene {
       const radBase = ring.radius;
       const radialNorm = (radBase - 1.72) / 5.53;
 
-      // Energía dedicada 1:1 desde las 24 bandas logarítmicas de audioMotion-analyzer con transición sedosa
+      // Energía independiente 1:1 para cada zona:
+      // anillos 0-7 = graves/bombo | anillos 8-15 = medios/voces/tambor | anillos 16-23 = agudos/hi-hats
       const rawBand = bands24
         ? bands24[r]
         : ring.band === 'bass'
@@ -1247,104 +1225,109 @@ export class CymaticAudioScene {
             ? mid
             : treble;
       const prevL = this.ringLevels[r];
-      // Ataque instantáneo (0.86) + caída sedosa (0.12): respuesta inmediata pero siempre suave
-      const envRate = rawBand > prevL ? 0.86 : 0.12;
+      const envRate = rawBand > prevL ? 0.88 : 0.13;
       const ringE = prevL + (rawBand - prevL) * envRate;
       this.ringLevels[r] = ringE;
 
       const bandEnergy = Math.min(1.0, ringE * react);
+      const zoneEnergy = ring.band === 'bass' ? bass : ring.band === 'mid' ? mid : treble;
 
-      let kickPulseAmp = 0;
-      let snarePulseAmp = 0;
+      // Envolvente senoidal suave dentro de cada zona de 8 anillos para que no haya cortes bruscos
+      const edgeTaper = ring.index === 0 ? 0.95 : 0.7 + 0.3 * Math.sin(ring.bandLocal * Math.PI);
+
+      // Cada zona solo recibe los pulsos de su propia familia sonora (cresta + valle suave de gota de agua)
+      let zonePulseCrest = 0;
+      let zonePulseGlow = 0;
       for (let p = 0; p < this.pulses.length; p++) {
         const pulse = this.pulses[p];
+        const matchesZone =
+          (ring.band === 'bass' && pulse.kind === 'kick') ||
+          (ring.band === 'mid' && pulse.kind === 'snare') ||
+          (ring.band === 'treble' && pulse.kind === 'hat');
+        if (!matchesZone) continue;
         const d = ring.radius - pulse.radius;
-        const w = Math.exp(-(d * d) * (pulse.kind === 'snare' ? 1.25 : 0.85)) * pulse.strength;
-        if (pulse.kind === 'snare') snarePulseAmp += w;
-        else kickPulseAmp += w;
+        const env = Math.exp(-(d * d) * 1.9) * pulse.strength;
+        zonePulseGlow += env;
+        zonePulseCrest += env * (0.68 + 0.32 * Math.cos(d * 2.7));
       }
-      const pulseAmp = (kickPulseAmp + snarePulseAmp * 0.72) * react;
+      const pulseAmp = zonePulseCrest * react;
+      const pulseGlow = zonePulseGlow * react;
 
-      ring.mat.opacity = Math.min(0.96, ring.baseOpacity + bandEnergy * 0.34 + pulseAmp * 0.28);
+      const opBoost =
+        ring.band === 'bass'
+          ? bandEnergy * 0.4 + pulseGlow * 0.28
+          : ring.band === 'mid'
+            ? bandEnergy * 0.48 + pulseGlow * 0.34
+            : bandEnergy * 0.54 + pulseGlow * 0.38;
+      ring.mat.opacity = Math.min(0.98, ring.baseOpacity + opBoost);
 
-      // Brillo cromático delicado por anillo al ritmo de su banda y de las ondas expansivas
+      // Color reactivo independiente por zona con iluminación clara al sonar su frecuencia
       if (ring.band === 'bass') {
         ring.mat.color
           .copy(this.bassBaseColor)
-          .lerp(this.accentColor, Math.min(0.54, bandEnergy * 0.42 + kickPulseAmp * 0.35));
+          .lerp(this.accentColor, Math.min(0.58, bandEnergy * 0.44 + zonePulseGlow * 0.4));
       } else if (ring.band === 'mid') {
         ring.mat.color
           .copy(this.accentColor)
-          .lerp(this.ivoryColor, Math.min(0.38, bandEnergy * 0.22 + snarePulseAmp * 0.32 + kickPulseAmp * 0.16));
+          .lerp(this.ivoryColor, Math.min(0.54, bandEnergy * 0.38 + zonePulseGlow * 0.44));
       } else {
         ring.mat.color
           .copy(this.trebleBaseColor)
-          .lerp(this.accentColor, Math.min(0.48, bandEnergy * 0.38 + snarePulseAmp * 0.3))
-          .lerp(this.ivoryColor, Math.min(0.26, this.hatSpark * 0.28));
+          .lerp(this.accentColor, Math.min(0.58, bandEnergy * 0.48 + zonePulseGlow * 0.4))
+          .lerp(this.ivoryColor, Math.min(0.46, bandEnergy * 0.24 + this.hatSpark * 0.38));
       }
 
-      const autoFront = Math.tanh(Math.sin(radBase * 1.55 - this.t * (2.5 + rms * 0.7)) * 2.6);
-      const autoLift = wA * autoFront * (0.14 + rms * 0.28 * react + this.beatJump * 0.14);
-      const chladniRad = Math.sin(radialNorm * Math.PI * (2.0 + mHarm * 0.4) - this.t * 1.15);
+      // Respiración radial 100% uniforme en los 360° (mantiene círculos concéntricos perfectos sin deformar ni cruzar anillos)
+      const rr = radBase * (1 + (bandEnergy * 0.009 + pulseGlow * 0.012) * edgeTaper);
+
+      // Onda circular base + reposo limpio para que cada zona destaque apenas entra su frecuencia
+      const idleRipple = Math.sin(radBase * 1.45 - this.t * 0.95) * 0.014;
+      const modeDrive = (0.016 + (zoneEnergy * 0.15 + bandEnergy * 0.14) * react) * edgeTaper;
+      const chladniEnv = Math.sin(radialNorm * Math.PI * 2.5 - this.t * 1.05);
+      const autoEnv = Math.sin(radBase * 1.6 - this.t * 2.2);
 
       for (let s = 0; s < RING_SEGMENTS; s++) {
         const ang = ring.angles[s];
         const ca = ring.cosA[s];
         const sa = ring.sinA[s];
 
-        const modeC =
-          (Math.cos(ang * nHarm - this.t * 0.65) * 0.7 + Math.cos(ang * (nHarm + 2) + this.t * 0.45) * 0.3) *
-          chladniRad *
-          (0.18 + (rms * 0.32 + bandEnergy * 0.24) * react);
-        const modeA = autoLift * (0.64 + 0.36 * Math.tanh(Math.cos(ang * 4.0 + radBase * 0.4) * 2.4));
-        const modeL_y =
-          Math.sin(ang * 2.0 + this.t * 1.4 + radialNorm * 3.2) * (0.18 + (mid * 0.3 + bandEnergy * 0.2) * react) +
-          Math.cos(ang * 3.0 - this.t * 0.9) * (0.09 + bass * 0.2 * react);
-        const modeL_r = Math.cos(ang * 2.0 - this.t * 1.1 + radialNorm * 2.5) * (0.1 + (mid * 0.18 + bandEnergy * 0.12) * react);
-
-        let modeI = 0;
-        if (wI > 0.01) {
-          const px = ca * radBase;
-          const pz = sa * radBase;
-          const d1 = Math.hypot(px - s1x, pz - s1z);
-          const d2 = Math.hypot(px - s2x, pz - s2z);
-          modeI = (Math.sin(d1 * 2.5 - this.t * 3.2) + Math.sin(d2 * 2.5 - this.t * 3.2)) * (0.1 + (rms * 0.2 + bandEnergy * 0.14) * react);
-        }
-
-        const modeY = wC * modeC + wA * modeA + wL * modeL_y + wI * modeI;
-        const modeR = wL * modeL_r;
+        // Modulación armónica suave y periódica (cero recortes cuadrados, cero costuras en 0/2π)
+        const mChladni = Math.cos(ang * nHarm - this.t * 0.55) * chladniEnv;
+        const mAuto = autoEnv * (0.78 + 0.22 * Math.cos(ang * 4.0));
+        const mLiss = Math.sin(ang * 2.0 + this.t * 1.15 + radialNorm * 2.2);
+        const mMoire = Math.cos(ang * 3.0 - this.t * 0.95 + radBase * 0.8);
+        const modeY = (wC * mChladni + wA * mAuto + wL * mLiss + wI * mMoire) * modeDrive;
 
         let bandY = 0;
-        let bandR = 0;
         if (ring.band === 'bass') {
-          const swell =
-            Math.cos(ang * 2.0 - this.t * 1.2 + ring.index * 0.3) * 0.64 +
-            Math.sin(ang * 3.0 + this.t * 0.85) * 0.36;
-          const amp = (0.07 + bandEnergy * 0.42 + subBass * 0.2 * react) * (1 - ring.bandLocal * 0.16);
-          bandY = swell * amp + bandEnergy * 0.14 + kickPulseAmp * 0.34 * react + snarePulseAmp * 0.1 * react;
-          bandR = swell * amp * 0.18 + kickPulseAmp * 0.12 * react;
+          // ZONA 1 (Interna, anillos 0-7): ondas circulares suaves exclusivas de bombo y bajo
+          const radialWave = Math.cos((radBase - 1.72) * 2.2 - this.t * 3.0);
+          const gentleHarm = Math.cos(ang * 2.0 - this.t * 0.95 + ring.index * 0.22);
+          const drive = (bandEnergy * 0.34 + subBass * 0.15 * react) * edgeTaper;
+          bandY = (radialWave * 0.68 + gentleHarm * 0.32) * drive + pulseAmp * 0.32 * edgeTaper;
         } else if (ring.band === 'mid') {
-          const mel =
-            Math.sin(ang * 4.0 + this.t * 1.6 - ring.index * 0.28) * 0.56 +
-            Math.cos(ang * 6.0 - this.t * 1.05) * 0.28;
-          const waveTap = this.smoothedWave[s];
-          bandY =
-            mel * (0.05 + bandEnergy * 0.28) +
-            waveTap * (0.3 + mid * 0.26) +
-            kickPulseAmp * 0.26 * react +
-            snarePulseAmp * 0.24 * react;
-          bandR = waveTap * 0.16 + mel * 0.07 + pulseAmp * 0.1;
+          // ZONA 2 (Intermedia, anillos 8-15): ondulación armónica expresiva para voces, guitarras y tambor
+          const radialWave = Math.sin((radBase - 3.55) * 2.8 - this.t * 3.8);
+          const harmMid =
+            Math.sin(ang * 3.0 + this.t * 1.45 - ring.bandLocal * 1.4) * 0.62 +
+            Math.cos(ang * 4.0 - this.t * 1.1 + ring.bandLocal * 1.1) * 0.38;
+          const drive =
+            (bandEnergy * 0.48 + mid * 0.12 * react + this.snarePunch * 0.2 * react) * edgeTaper;
+          const pulseShape = 0.72 + 0.28 * harmMid;
+          bandY = (radialWave * 0.48 + harmMid * 0.52) * drive + pulseAmp * 0.36 * pulseShape * edgeTaper;
         } else {
-          const shimmer =
-            Math.sin(ang * 10.0 + this.t * 2.6 + ring.index * 0.45) * 0.58 +
-            Math.cos(ang * 14.0 - this.t * 1.9) * 0.42;
-          const amp = (0.025 + bandEnergy * 0.22 + this.hatSpark * 0.12 * react) * (1 - ring.bandLocal * 0.3);
-          bandY = shimmer * amp + kickPulseAmp * 0.16 * react + snarePulseAmp * 0.18 * react;
-          bandR = shimmer * amp * 0.12 + pulseAmp * 0.08;
+          // ZONA 3 (Externa, anillos 16-23): ondulación cristalina multi-cresta para agudos, hi-hats y platillos
+          const radialWave = Math.sin((radBase - 5.45) * 3.4 - this.t * 4.8);
+          const harmHigh =
+            Math.sin(ang * 6.0 + this.t * 2.1 + ring.bandLocal * 1.7) * 0.58 +
+            Math.cos(ang * 8.0 - this.t * 1.65 - ring.bandLocal * 1.3) * 0.42;
+          const drive =
+            (bandEnergy * 0.52 + treble * 0.14 * react + this.hatSpark * 0.24 * react) * edgeTaper;
+          const pulseShape = 0.7 + 0.3 * harmHigh;
+          bandY = (radialWave * 0.44 + harmHigh * 0.56) * drive + pulseAmp * 0.38 * pulseShape * edgeTaper;
         }
 
-        const totalY = Math.tanh((bandY + modeY) * 0.98) * 0.82;
-        const rr = radBase + Math.max(-0.26, Math.min(0.28, bandR + modeR));
+        const totalY = Math.tanh((idleRipple + bandY + modeY) * 1.05) * 0.56;
         const idx3 = s * 3;
         pos[idx3] = ca * rr;
         pos[idx3 + 1] = WAVE_Y + totalY;
@@ -1356,16 +1339,24 @@ export class CymaticAudioScene {
   }
 
   updateFinalModels(tel, dt) {
-    const { subBass, bass, mid, treble, rms } = this.bands;
+    // LA FIGURA CENTRAL RESPONDE EXCLUSIVAMENTE A BOMBO Y BAJO (subBass, bass, beatJump)
+    const { subBass, bass } = this.bands;
     const react = this.reactivity;
-    const bands27 = tel?.bands27;
+    const bassLayers = tel?.bassLayers;
     const kickBoost = this.beatJump * react;
-    const snareBoost = this.snarePunch * react;
+    const bassDrive = bass * react;
+    const subDrive = subBass * react;
 
-    const pulseScale = 1.0 + bass * 0.045 * react + kickBoost * 0.04;
+    for (let l = 0; l < 3; l++) {
+      const rawL = bassLayers ? bassLayers[l] : bass;
+      const prev = this.bassLayerLevels[l];
+      this.bassLayerLevels[l] = prev + (rawL - prev) * (rawL > prev ? 0.9 : 0.13);
+    }
+
+    const pulseScale = 1.0 + bassDrive * 0.055 + kickBoost * 0.05;
 
     this.modelRoot.position.y =
-      CORE_Y + Math.sin(this.t * 1.15) * 0.05 + kickBoost * 0.065 + subBass * 0.03 * react;
+      CORE_Y + Math.sin(this.t * 1.1) * 0.045 + kickBoost * 0.075 + subDrive * 0.035;
 
     for (let i = 0; i < this.models.length; i++) {
       const target = i === this.activeModelIdx ? 1 : 0;
@@ -1379,106 +1370,98 @@ export class CymaticAudioScene {
       }
     }
 
-    // Modelo 0: Esfera Cimática Chladni 3D
+    // Modelo 0: Esfera Cimática Chladni 3D — solo bombo y bajo
     if (this.models[0].visible) {
       const u = this.chladniCoreMat.uniforms;
       u.uTime.value = this.t;
       u.uN.value = this.currentN;
       u.uM.value = this.currentM;
-      u.uBass.value = bass * react;
-      u.uMid.value = mid * react;
-      u.uTreble.value = treble * react;
-      u.uRms.value = rms * react;
+      u.uBass.value = bassDrive;
+      u.uMid.value = 0;
+      u.uTreble.value = 0;
+      u.uRms.value = bassDrive;
       u.uBeatJump.value = kickBoost;
-      u.uSnare.value = snareBoost;
-      this.models[0].rotation.y += dt * (0.22 + mid * 0.24 * react + this.torqueVel * 0.16);
-      this.models[0].rotation.x = Math.sin(this.t * 0.45) * 0.34 + snareBoost * 0.05;
+      u.uSnare.value = 0;
+      this.models[0].rotation.y += dt * (0.2 + bassDrive * 0.16 + this.torqueVel * 0.14);
+      this.models[0].rotation.x = Math.sin(this.t * 0.42) * 0.32;
     }
 
-    // Modelo 1: Matriz 3×3×3 de 27 cubos (geometría precisa + respiración sutil y luz selectiva por banda)
+    // Modelo 1: Matriz 3×3×3 de 27 cubos (Autómata) — solo bombo y bajo por capas concéntricas
     if (this.models[1].visible) {
-      this.models[1].rotation.y += dt * (0.22 + mid * 0.24 * react + this.torqueVel * 0.18);
-      this.models[1].rotation.x = Math.sin(this.t * 0.62) * 0.34 + snareBoost * 0.04;
-      this.models[1].rotation.z = Math.cos(this.t * 0.42) * 0.08;
+      this.models[1].rotation.y += dt * (0.2 + bassDrive * 0.16 + this.torqueVel * 0.14);
+      this.models[1].rotation.x = Math.sin(this.t * 0.58) * 0.32;
+      this.models[1].rotation.z = Math.cos(this.t * 0.4) * 0.07;
 
-      const baseSpread = 0.405 + bass * 0.06 * react + kickBoost * 0.06;
-      const wavePhase = this.t * 2.9;
+      const baseSpread = 0.405 + bassDrive * 0.065 + kickBoost * 0.068;
+      const wavePhase = this.t * 2.6;
 
       this.automataCubes.forEach((c) => {
-        const rawCube = bands27 ? bands27[c.bandIdx] : rms;
-        const prevC = this.cubeLevels[c.idx];
-        const cubeE = prevC + (rawCube - prevC) * (rawCube > prevC ? 0.86 : 0.13);
-        this.cubeLevels[c.idx] = cubeE;
-
-        const scaledE = Math.min(1.0, cubeE * react);
+        const layerE = Math.min(1.0, this.bassLayerLevels[c.bassLayer] * react);
         const ambientWave = 0.5 + 0.5 * Math.sin(wavePhase - c.dist * 2.1 + c.iy * 0.9);
-        const diagWave = Math.max(0, Math.sin(this.snareWavePhase - (c.ix + c.iy + c.iz) * 0.9)) * snareBoost;
 
-        const cubeSpread = baseSpread + scaledE * 0.036 + diagWave * 0.025;
+        const cubeSpread = baseSpread + layerE * 0.032;
         c.cell.position.set(c.ix * cubeSpread, c.iy * cubeSpread, c.iz * cubeSpread);
 
-        const s = 0.88 + ambientWave * 0.07 + scaledE * 0.14 + kickBoost * 0.045 + diagWave * 0.05;
+        const s = 0.88 + ambientWave * 0.06 + layerE * 0.13 + kickBoost * 0.05;
         c.cell.scale.setScalar(s);
         c.cell.rotation.set(0, 0, 0);
 
-        // Contraste obsidiana oscuro + destello selectivo solo en las bandas activas
-        const selectiveE = Math.pow(scaledE, 1.75);
-        const glow = 0.04 + Math.pow(ambientWave, 2.6) * 0.18 + selectiveE * 0.52 + diagWave * 0.34 + kickBoost * 0.14;
-        c.mat.emissiveIntensity = Math.min(0.85, glow);
+        // Contraste obsidiana oscuro + destello limpio al golpe del bombo/bajo
+        const selective = Math.pow(layerE, 1.65);
+        const glow = 0.04 + Math.pow(ambientWave, 2.8) * 0.14 + selective * 0.52 + kickBoost * 0.2;
+        c.mat.emissiveIntensity = Math.min(0.82, glow);
         c.mat.emissive
           .copy(this.accentColor)
-          .lerp(this.ivoryColor, Math.min(0.32, Math.max(0, (selectiveE - 0.45) * 0.55 + diagWave * 0.25)));
+          .lerp(this.ivoryColor, Math.min(0.3, Math.max(0, (selective - 0.45) * 0.5 + kickBoost * 0.2)));
       });
-      this.automataEdgeMat.opacity = Math.min(0.95, 0.48 + rms * 0.3 * react + kickBoost * 0.16 + snareBoost * 0.14);
+      this.automataEdgeMat.opacity = Math.min(0.95, 0.48 + bassDrive * 0.3 + kickBoost * 0.2);
     }
 
-    // Modelo 2: Poliedro Cristalino Facetado (Lissajous) — respiración armónica limpia + halo sutil
+    // Modelo 2: Poliedro Cristalino Facetado (Lissajous) — solo bombo y bajo
     if (this.models[2].visible) {
-      this.models[2].rotation.y += dt * (0.26 + mid * 0.28 * react + this.torqueVel * 0.24);
-      this.models[2].rotation.x = Math.sin(this.t * 1.05) * 0.52 + snareBoost * 0.08;
-      this.models[2].rotation.z = Math.cos(this.t * 0.72) * 0.38;
+      this.models[2].rotation.y += dt * (0.24 + bassDrive * 0.18 + this.torqueVel * 0.18);
+      this.models[2].rotation.x = Math.sin(this.t * 0.95) * 0.5;
+      this.models[2].rotation.z = Math.cos(this.t * 0.68) * 0.36;
 
       if (this.crystalBody) {
-        const sx = 1 + bass * 0.055 * react + kickBoost * 0.04;
-        const sy = 1 + mid * 0.06 * react + kickBoost * 0.05;
-        const sz = 1 + treble * 0.055 * react + snareBoost * 0.05;
-        this.crystalBody.scale.set(sx, sy, sz);
+        const sc = 1 + bassDrive * 0.06 + kickBoost * 0.055;
+        this.crystalBody.scale.set(sc, sc + subDrive * 0.03, sc);
       }
       if (this.crystalHalo) {
-        const hs = 1 + treble * 0.075 * react + snareBoost * 0.08 + kickBoost * 0.035;
+        const hs = 1 + bassDrive * 0.075 + kickBoost * 0.065;
         this.crystalHalo.scale.setScalar(hs);
-        this.crystalHalo.rotation.y -= dt * (0.34 + treble * 0.65 * react + snareBoost * 0.48);
-        this.crystalHalo.rotation.x += dt * (0.2 + mid * 0.3 * react);
-        this.crystalHaloMat.opacity = Math.min(0.68, 0.16 + treble * 0.32 * react + snareBoost * 0.24);
+        this.crystalHalo.rotation.y -= dt * (0.28 + bassDrive * 0.3);
+        this.crystalHalo.rotation.x += dt * 0.16;
+        this.crystalHaloMat.opacity = Math.min(0.65, 0.16 + bassDrive * 0.32 + kickBoost * 0.24);
       }
-      this.crystalMat.emissiveIntensity = 0.06 + bass * 0.22 * react + kickBoost * 0.2 + snareBoost * 0.14;
-      this.crystalEdgeMat.opacity = Math.min(0.96, 0.58 + rms * 0.28 * react + snareBoost * 0.18);
+      this.crystalMat.emissiveIntensity = 0.06 + bassDrive * 0.26 + kickBoost * 0.24;
+      this.crystalEdgeMat.opacity = Math.min(0.96, 0.58 + bassDrive * 0.28 + kickBoost * 0.18);
     }
 
-    // Modelo 3: Esfera Cinética Op-Art Moiré (brecha óptica sutil + contrarrotación fluida)
+    // Modelo 3: Esfera Cinética Op-Art Moiré — solo bombo y bajo
     if (this.models[3].visible) {
       this.moireInnerMat.uniforms.uTime.value = this.t;
-      this.moireInnerMat.uniforms.uPulse.value = subBass * 0.026 * react - kickBoost * 0.012;
-      this.moireInnerMat.uniforms.uBass.value = bass * react;
+      this.moireInnerMat.uniforms.uPulse.value = subDrive * 0.028 - kickBoost * 0.012;
+      this.moireInnerMat.uniforms.uBass.value = bassDrive;
       this.moireInnerMat.uniforms.uBeatJump.value = kickBoost;
-      this.moireInnerMat.uniforms.uSnare.value = snareBoost;
+      this.moireInnerMat.uniforms.uSnare.value = 0;
 
       this.moireOuterMat.uniforms.uTime.value = this.t;
-      this.moireOuterMat.uniforms.uPulse.value = bass * 0.036 * react + kickBoost * 0.045 + snareBoost * 0.022;
-      this.moireOuterMat.uniforms.uMid.value = mid * react;
-      this.moireOuterMat.uniforms.uTreble.value = treble * react;
+      this.moireOuterMat.uniforms.uPulse.value = bassDrive * 0.038 + kickBoost * 0.048;
+      this.moireOuterMat.uniforms.uMid.value = 0;
+      this.moireOuterMat.uniforms.uTreble.value = 0;
       this.moireOuterMat.uniforms.uBeatJump.value = kickBoost;
-      this.moireOuterMat.uniforms.uSnare.value = snareBoost;
+      this.moireOuterMat.uniforms.uSnare.value = 0;
 
-      const spin = 0.28 + mid * 0.28 * react + kickBoost * 0.18 + this.torqueVel * 0.22;
+      const spin = 0.26 + bassDrive * 0.22 + kickBoost * 0.2 + this.torqueVel * 0.18;
       this.moireInner.rotation.y += dt * spin;
-      this.moireInner.rotation.z += dt * (0.14 + snareBoost * 0.12);
-      this.moireOuter.rotation.y -= dt * (spin * 1.18 + snareBoost * 0.22);
-      this.moireOuter.rotation.z -= dt * (0.18 + kickBoost * 0.1);
+      this.moireInner.rotation.z += dt * 0.12;
+      this.moireOuter.rotation.y -= dt * spin * 1.16;
+      this.moireOuter.rotation.z -= dt * 0.16;
     }
 
-    this.coreGlow.intensity = 1.2 + bass * 1.35 * react + kickBoost * 1.05 + snareBoost * 0.55;
-    this.rimLight.intensity = 1.25 + mid * 0.55 * react + snareBoost * 0.5;
+    this.coreGlow.intensity = 1.2 + bassDrive * 1.45 + kickBoost * 1.2;
+    this.rimLight.intensity = 1.25 + bassDrive * 0.55 + kickBoost * 0.45;
   }
 
   animate = () => {
@@ -1517,12 +1500,12 @@ export class CymaticAudioScene {
       }
     }
 
-    if (snareHit > 0.22) {
-      this.triggerPulse(0.26 + snareHit * 0.4, null, [0, 0], 'snare');
+    if (snareHit > 0.16) {
+      this.triggerPulse(0.32 + snareHit * 0.48, null, [0, 0], 'snare');
     }
 
-    if (hatHit > 0.2) {
-      this.hatSpark = Math.min(0.85, Math.max(this.hatSpark, hatHit * 0.65));
+    if (hatHit > 0.15) {
+      this.triggerPulse(0.3 + hatHit * 0.5, null, [0, 0], 'hat');
     }
 
     // Decaimiento suave instantáneo (ataque en frame 0, caída fluida sin rebotes bruscos)
@@ -1574,7 +1557,6 @@ export class CymaticAudioScene {
     }
 
     this.applySphericalCamera();
-    this.updateSmoothedWaveform(rawWave, this.bands.mid);
     this.updateConcentricWaves(tel, dt);
     this.updateFinalModels(tel, dt);
 
@@ -1587,11 +1569,11 @@ export class CymaticAudioScene {
       eu.uN.value = this.currentN;
       eu.uM.value = this.currentM;
       eu.uBass.value = this.bands.bass * react;
-      eu.uMid.value = this.bands.mid * react;
-      eu.uTreble.value = this.bands.treble * react;
-      eu.uRms.value = this.bands.rms * react;
+      eu.uMid.value = 0;
+      eu.uTreble.value = 0;
+      eu.uRms.value = this.bands.bass * react;
       eu.uBeatJump.value = kickU;
-      eu.uSnare.value = snareU;
+      eu.uSnare.value = 0;
     }
 
     if (this.skyMat) {
@@ -1608,35 +1590,50 @@ export class CymaticAudioScene {
 
     if (this.stageUniforms) {
       this.stageUniforms.uBass.value = this.bands.bass * react;
-      this.stageUniforms.uRms.value = this.bands.rms * react;
+      this.stageUniforms.uRms.value = this.bands.bass * react;
       this.stageUniforms.uBeatJump.value = kickU;
-      this.stageUniforms.uSnare.value = snareU;
+      this.stageUniforms.uSnare.value = 0;
     }
 
     if (this.polarLine) {
       const pArr = this.polarLine.geometry.attributes.position.array;
-      const baseR = 7.42;
+      const baseR = 7.46;
+      // Anillo polar exterior suave y concéntrico dedicado 100% a agudos ecualizados (bins 32..47 = 3.8–13.5 kHz)
       for (let i = 0; i <= this.polarSegs; i++) {
         const idxNorm = (i % this.polarSegs) / this.polarSegs;
         const mirror = idxNorm <= 0.5 ? idxNorm * 2 : (1 - idxNorm) * 2;
-        const binF = mirror * 47;
+        const binF = 32 + mirror * 15;
         const b0 = Math.floor(binF);
         const b1 = Math.min(47, b0 + 1);
         const frac = binF - b0;
         const rawVal = bins ? bins[b0] * (1 - frac) + bins[b1] * frac : 0;
 
         const cur = this.polarSmoothed[i];
-        this.polarSmoothed[i] = cur + (rawVal - cur) * (rawVal > cur ? 0.85 : 0.13);
-        const val = this.polarSmoothed[i] * react;
+        this.polarSmoothed[i] = cur + (rawVal - cur) * (rawVal > cur ? 0.85 : 0.14);
+      }
+      // Suavizado circular de 5 puntos para curvas sedosas sin picos quebrados
+      for (let i = 0; i <= this.polarSegs; i++) {
+        const n = this.polarSegs;
+        const k = i % n;
+        const avg =
+          this.polarSmoothed[(k - 2 + n) % n] * 0.15 +
+          this.polarSmoothed[(k - 1 + n) % n] * 0.22 +
+          this.polarSmoothed[k] * 0.26 +
+          this.polarSmoothed[(k + 1) % n] * 0.22 +
+          this.polarSmoothed[(k + 2) % n] * 0.15;
+        const val = avg * react;
 
-        const rad = baseR + val * 0.92;
-        const ang = idxNorm * Math.PI * 2;
+        const rad = baseR + val * 0.48;
+        const ang = (k / n) * Math.PI * 2;
         pArr[i * 3] = Math.cos(ang) * rad;
         pArr[i * 3 + 1] = WAVE_Y + val * 0.32;
         pArr[i * 3 + 2] = Math.sin(ang) * rad;
       }
       this.polarLine.geometry.attributes.position.needsUpdate = true;
-      this.polarMat.opacity = Math.min(0.92, 0.3 + this.bands.rms * 0.65 * react + kickU * 0.16);
+      this.polarMat.opacity = Math.min(
+        0.94,
+        0.28 + this.bands.treble * 0.64 * react + this.hatSpark * 0.24 * react
+      );
     }
 
     this.renderer.render(this.scene, this.camera);

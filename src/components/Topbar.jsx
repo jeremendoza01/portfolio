@@ -15,13 +15,13 @@ export default function Topbar({
   return (
     <>
       <header
-        className={`fixed inset-x-0 top-0 z-[700] flex items-center justify-between gap-2 px-[var(--pad)] transition-all duration-300 sm:gap-5 ${
+        className={`fixed inset-x-0 top-0 z-[700] flex items-center justify-between gap-2 px-[var(--pad)] transition-all duration-300 sm:gap-5 lg:grid lg:grid-cols-[1fr_auto_1fr] ${
           scrolled
             ? 'border-b border-white/10 bg-[#0a0a0c]/85 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-xl'
             : 'bg-gradient-to-b from-[#06070a]/80 via-[#06070a]/30 to-transparent pb-3 pt-[max(0.85rem,env(safe-area-inset-top))] sm:py-4'
         }`}
       >
-        <a href="#inicio" className="group flex items-center gap-2.5" data-cursor="inicio" aria-label="Inicio">
+        <a href="#inicio" className="group flex items-center gap-2.5 lg:justify-self-start" data-cursor="inicio" aria-label="Inicio">
           <svg
             viewBox="0 0 48 48"
             className="h-[38px] w-[38px] transition-transform duration-700 group-hover:rotate-[360deg]"
@@ -39,7 +39,7 @@ export default function Topbar({
         </a>
 
         <div
-          className="hidden items-center gap-3 rounded-full border border-white/10 bg-white/[0.02] px-3.5 py-1.5 font-mono text-xs text-[#8d8d97] lg:flex"
+          className="hidden items-center gap-3 rounded-full border border-white/10 bg-white/[0.02] px-3.5 py-1.5 font-mono text-xs text-[#8d8d97] lg:flex lg:justify-self-center"
           aria-live="polite"
         >
           <span>
@@ -49,7 +49,7 @@ export default function Topbar({
           <span className="border-l border-white/10 pl-3 text-[#ecebe6]">{current.label}</span>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 lg:justify-self-end">
           <button
             type="button"
             onClick={onOpenStudio}

@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioRig } from '../audio/audioRig';
 import { AudioMotionDsp } from '../audio/audioMotionDsp';
-import AudioMotionWave from './AudioMotionWave';
-import InteractiveSectionBg from './InteractiveSectionBg';
 
 const CAM_OPTS = [
   { id: 'isometric', code: '01', label: 'Isométrica', short: 'Iso' },
@@ -16,7 +14,6 @@ const ANIM_MODES = [
   { id: 'automata', label: 'Autómata' },
   { id: 'lissajous', label: 'Lissajous' },
   { id: 'interference', label: 'Moiré' },
-  { id: 'waves', label: 'Ondas' },
 ];
 
 const BEAT_MODES = [
@@ -129,7 +126,6 @@ export default function AudioLabView({
   const [cameraMode, setCameraMode] = useState('isometric');
   const [animMode, setAnimMode] = useState('chladni');
   const [reactIdx, setReactIdx] = useState(0);
-  const [waveOverlay, setWaveOverlay] = useState(false);
   const [cineMode, setCineMode] = useState(false);
   const [dockOpen, setDockOpen] = useState(true);
   const [tab, setTab] = useState('beat'); // 'beat' | 'source'
@@ -287,6 +283,7 @@ export default function AudioLabView({
         const isOpen = hatVal === 2;
         const accentVel = isOpen ? 0.25 : s % 4 === 0 ? 0.24 : s % 2 === 0 ? 0.18 : 0.11;
         audioRig.playHiHat(accentVel, isOpen);
+        sceneRef.current?.triggerPulse(isOpen ? 0.68 : 0.38, null, [0, 0], 'hat');
       }
 
       // Swing MPC: los pasos pares duran más y los impares menos (mantiene el BPM exacto)
@@ -311,12 +308,8 @@ export default function AudioLabView({
 
   const handleSelectAnimMode = useCallback((modeId) => {
     setAnimMode(modeId);
-    if (modeId === 'waves') {
-      audioRig.ensure();
-      return;
-    }
     sceneRef.current?.setAnimMode(modeId);
-    sceneRef.current?.triggerPulse(0.85, null, [0, 0]);
+    sceneRef.current?.triggerPulse(0.65, null, [0, 0], 'kick');
   }, []);
 
   const toggleCine = useCallback(() => {
@@ -416,10 +409,6 @@ export default function AudioLabView({
     setBeatSwing(next);
   };
 
-  const isWavesMode = animMode === 'waves';
-  const showWaveCanvas = isWavesMode || waveOverlay;
-  const hasLiveAudio = beatPlaying || rigState.trackPlaying || rigState.micActive || rigState.sysActive;
-
   return (
     <section
       aria-label="Audio Lab 3D — Física, Ondas y Sistemas"
@@ -439,56 +428,8 @@ export default function AudioLabView({
       {/* Canvas 3D (touch-none habilita orbitar y pinch-to-zoom sin arrastrar la pantalla) */}
       <div
         ref={mountRef}
-        className={`absolute inset-0 h-full w-full touch-none transition-opacity duration-500 ${
-          isWavesMode ? 'pointer-events-none opacity-15' : 'cursor-grab opacity-100 active:cursor-grabbing'
-        }`}
+        className="absolute inset-0 h-full w-full touch-none cursor-grab active:cursor-grabbing"
       />
-
-      {/* Campo estelar interactivo de fondo en modo Ondas */}
-      <InteractiveSectionBg
-        variant="starfield"
-        accentHex={accentHex}
-        active={isWavesMode}
-        fullBleed={false}
-        className={`z-[5] transition-opacity duration-500 ${isWavesMode ? 'opacity-100' : 'opacity-0'}`}
-      />
-
-      {/* Visualizador fluido de ondas con audioMotion-analyzer (capa overlay en 3D o vista completa en modo Ondas) */}
-      <div
-        className={`pointer-events-none absolute inset-x-0 z-10 transition-opacity duration-300 ${
-          isWavesMode
-            ? `inset-y-0 px-3 pt-20 sm:px-10 sm:pt-24 ${
-                cineMode ? 'pb-10' : dockOpen ? 'pb-[46dvh] sm:pb-56' : 'pb-20 sm:pb-24'
-              }`
-            : `bottom-0 h-36 sm:h-44 ${showWaveCanvas ? 'opacity-90' : 'opacity-0'}`
-        }`}
-      >
-        {isWavesMode && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(ellipse 72% 55% at 50% 60%, rgba(var(--acc-rgb), 0.12) 0%, transparent 72%)',
-            }}
-          />
-        )}
-        <div className="relative h-full w-full">
-          <AudioMotionWave
-            accentHex={accentHex}
-            variant={isWavesMode ? 'lab' : 'overlay'}
-            active={showWaveCanvas}
-            className="h-full w-full"
-          />
-          {isWavesMode && !hasLiveAudio && (
-            <div className="pointer-events-none absolute inset-x-4 bottom-3 flex justify-center">
-              <span className="rounded-full border border-white/10 bg-[#0b0d13]/80 px-3.5 py-1.5 font-mono text-[10.5px] text-white/65 backdrop-blur-md">
-                Reproducí el Beat Maker, cargá un MP3/WAV o activá el Micrófono para ver el espectro en vivo
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
 
       {/* Dropzone visual al arrastrar MP3/WAV */}
       {dragOver && (
@@ -504,10 +445,10 @@ export default function AudioLabView({
         </div>
       )}
 
-      {/* HUD Superior limpio: Navegación · Modos Físicos · Controles de Escena */}
+      {/* HUD Superior centrado con grilla simétrica 1fr-auto-1fr en escritorio */}
       {!cineMode ? (
-        <header className="pointer-events-none absolute left-0 right-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:pt-4">
-          <div className="pointer-events-auto order-1 flex items-center gap-1.5 sm:gap-2">
+        <header className="pointer-events-none absolute left-0 right-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:pt-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+          <div className="pointer-events-auto order-1 flex items-center gap-1.5 sm:gap-2 lg:order-none lg:justify-self-start">
             <button
               type="button"
               onClick={onBackToStudio}
@@ -524,8 +465,8 @@ export default function AudioLabView({
             </button>
           </div>
 
-          {/* 4 Modos Experimentales centrados (fila única deslizable en móvil) */}
-          <div className="pointer-events-none order-3 flex w-full justify-center lg:order-2 lg:w-auto">
+          {/* 4 Modos Experimentales exactamente centrados en el eje 50% */}
+          <div className="pointer-events-none order-3 flex w-full justify-center lg:order-none lg:w-auto lg:justify-self-center">
             <div className="pointer-events-auto no-scrollbar flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-white/12 bg-[#0b0d13]/85 p-1 backdrop-blur-md sm:gap-1">
               {ANIM_MODES.map((m) => (
                 <button
@@ -544,37 +485,17 @@ export default function AudioLabView({
             </div>
           </div>
 
-          {/* Reactividad · Capa Ondas · Color · Modo Cine · Audio */}
-          <div className="pointer-events-auto order-2 flex items-center gap-1.5 sm:gap-2 lg:order-3">
-            {!isWavesMode && (
-              <button
-                type="button"
-                onClick={cycleReactivity}
-                title="Ajustar intensidad con la que la música mueve la figura 3D y las ondas"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--acc)]/45 bg-[var(--acc)]/10 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--acc)] backdrop-blur-md transition hover:bg-[var(--acc)]/20 sm:px-3 sm:text-[11px] sm:tracking-[0.12em]"
-              >
-                <span className="sm:hidden">⚡ {reactivity.short}</span>
-                <span className="hidden sm:inline">⚡ {reactivity.label}</span>
-              </button>
-            )}
-
-            {!isWavesMode && (
-              <button
-                type="button"
-                onClick={() => {
-                  audioRig.ensure();
-                  setWaveOverlay((v) => !v);
-                }}
-                title="Mostrar u ocultar capa 2D de ondas de audioMotion sobre la escena 3D"
-                className={`hidden rounded-full border px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] backdrop-blur-md transition xl:inline-flex sm:px-3 sm:text-[11px] sm:tracking-[0.12em] ${
-                  waveOverlay
-                    ? 'border-[var(--acc)]/55 bg-[var(--acc)]/12 text-[var(--acc)]'
-                    : 'border-white/12 bg-[#0b0d13]/85 text-white/60 hover:text-white'
-                }`}
-              >
-                Espectro 2D
-              </button>
-            )}
+          {/* Reactividad · Color · Modo Cine · Audio */}
+          <div className="pointer-events-auto order-2 flex items-center gap-1.5 sm:gap-2 lg:order-none lg:justify-self-end">
+            <button
+              type="button"
+              onClick={cycleReactivity}
+              title="Ajustar intensidad con la que la música mueve la figura 3D y las ondas"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--acc)]/45 bg-[var(--acc)]/10 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--acc)] backdrop-blur-md transition hover:bg-[var(--acc)]/20 sm:px-3 sm:text-[11px] sm:tracking-[0.12em]"
+            >
+              <span className="sm:hidden">⚡ {reactivity.short}</span>
+              <span className="hidden sm:inline">⚡ {reactivity.label}</span>
+            </button>
 
             {onCycleAccent && (
               <button
@@ -634,28 +555,27 @@ export default function AudioLabView({
 
             <span className="hidden h-3.5 w-px bg-white/12 sm:block" />
 
-            {/* 4 Vistas (en 3D) + Color + Salir */}
+            {/* 4 Vistas + Color + Salir */}
             <div className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto">
-              {!isWavesMode &&
-                CAM_OPTS.map((cam) => (
-                  <button
-                    key={cam.id}
-                    type="button"
-                    onClick={() => handleSelectCamera(cam.id)}
-                    className={`whitespace-nowrap rounded-full px-2 py-1 font-mono text-[9.5px] uppercase tracking-[0.08em] transition sm:px-2.5 sm:text-[10px] sm:tracking-[0.1em] ${
-                      cameraMode === cam.id ? 'bg-[#ecebe6] font-bold text-black' : 'text-white/60 hover:text-white'
-                    }`}
-                  >
-                    <span className="sm:hidden">
-                      {cam.code}·{cam.short}
-                    </span>
-                    <span className="hidden sm:inline">
-                      {cam.code} · {cam.label}
-                    </span>
-                  </button>
-                ))}
+              {CAM_OPTS.map((cam) => (
+                <button
+                  key={cam.id}
+                  type="button"
+                  onClick={() => handleSelectCamera(cam.id)}
+                  className={`whitespace-nowrap rounded-full px-2 py-1 font-mono text-[9.5px] uppercase tracking-[0.08em] transition sm:px-2.5 sm:text-[10px] sm:tracking-[0.1em] ${
+                    cameraMode === cam.id ? 'bg-[#ecebe6] font-bold text-black' : 'text-white/60 hover:text-white'
+                  }`}
+                >
+                  <span className="sm:hidden">
+                    {cam.code}·{cam.short}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {cam.code} · {cam.label}
+                  </span>
+                </button>
+              ))}
 
-              {!isWavesMode && <span className="mx-0.5 h-3.5 w-px shrink-0 bg-white/12" />}
+              <span className="mx-0.5 h-3.5 w-px shrink-0 bg-white/12" />
 
               {onCycleAccent && (
                 <button
@@ -727,35 +647,28 @@ export default function AudioLabView({
               </div>
 
               <div className="flex items-center gap-2">
-                {isWavesMode ? (
-                  <div className="flex items-center gap-2 rounded-full border border-white/10 bg-black/40 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-white/70">
-                    <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--acc)' }} />
-                    <span>audioMotion · Escala Log · HiDPI</span>
-                  </div>
-                ) : (
-                  /* 4 Vistas: 01 · Isométrica | 02 · Cenital | 03 · Rasante | 04 · Orbital */
-                  <div className="no-scrollbar flex w-full items-center gap-1 overflow-x-auto rounded-full border border-white/10 bg-black/40 p-1 sm:w-auto">
-                    {CAM_OPTS.map((cam) => (
-                      <button
-                        key={cam.id}
-                        type="button"
-                        onClick={() => handleSelectCamera(cam.id)}
-                        className={`flex-1 whitespace-nowrap rounded-full px-2 py-1 font-mono text-[9.5px] uppercase tracking-[0.08em] transition sm:flex-none sm:px-2.5 sm:text-[10px] sm:tracking-[0.1em] ${
-                          cameraMode === cam.id
-                            ? 'bg-[var(--acc)] font-bold text-black'
-                            : 'text-white/65 hover:bg-white/10 hover:text-white'
-                        }`}
-                      >
-                        <span className="sm:hidden">
-                          {cam.code} · {cam.short}
-                        </span>
-                        <span className="hidden sm:inline">
-                          {cam.code} · {cam.label}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                {/* 4 Vistas: 01 · Isométrica | 02 · Cenital | 03 · Rasante | 04 · Orbital */}
+                <div className="no-scrollbar flex w-full items-center gap-1 overflow-x-auto rounded-full border border-white/10 bg-black/40 p-1 sm:w-auto">
+                  {CAM_OPTS.map((cam) => (
+                    <button
+                      key={cam.id}
+                      type="button"
+                      onClick={() => handleSelectCamera(cam.id)}
+                      className={`flex-1 whitespace-nowrap rounded-full px-2 py-1 font-mono text-[9.5px] uppercase tracking-[0.08em] transition sm:flex-none sm:px-2.5 sm:text-[10px] sm:tracking-[0.1em] ${
+                        cameraMode === cam.id
+                          ? 'bg-[var(--acc)] font-bold text-black'
+                          : 'text-white/65 hover:bg-white/10 hover:text-white'
+                      }`}
+                    >
+                      <span className="sm:hidden">
+                        {cam.code} · {cam.short}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {cam.code} · {cam.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
 
                 <button
                   type="button"

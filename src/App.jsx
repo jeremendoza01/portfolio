@@ -330,7 +330,7 @@ export default function App() {
             onOpenAudioLab={openAudioLab}
           />
 
-          <main>
+          <main className="overflow-x-clip">
             <StudioIntroView
               accentHex={accent.hex}
               onScrollToSection={scrollToSection}
