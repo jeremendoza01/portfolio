@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap, prefersReducedMotion } from '../lib/motion';
 import { EXPERIENCE } from '../data/portfolioData';
+import InteractiveSectionBg from './InteractiveSectionBg';
 
 const STATEMENT_WORDS = [
   { t: 'Desarrollador' },
@@ -31,7 +32,7 @@ const STATEMENT_WORDS = [
   { t: 'dentro.' },
 ];
 
-export default function AboutSection({ repoTotal }) {
+export default function AboutSection({ repoTotal, accentHex }) {
   const sectionRef = useRef(null);
   const statementRef = useRef(null);
   const wordRefs = useRef([]);
@@ -192,9 +193,11 @@ export default function AboutSection({ repoTotal }) {
 
   return (
     <section ref={sectionRef} id="sobre-mi" data-state="1" className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(64px,10vh,150px)]">
+      <InteractiveSectionBg variant="constellation" accentHex={accentHex} />
+
       <div
         data-aos="fade-up"
-        className="mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
+        className="relative z-[1] mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
       >
         <span className="grid h-11 w-11 flex-none place-items-center self-center rounded-full border font-mono text-[13px]" style={{ borderColor: 'var(--acc)', color: 'var(--acc)' }}>
           02
@@ -205,7 +208,7 @@ export default function AboutSection({ repoTotal }) {
         <span className="w-full font-mono text-xs text-[#8d8d97] md:ml-auto md:w-auto">perfil · experiencia</span>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-[clamp(40px,6vw,90px)] lg:grid-cols-[1.35fr_1fr]">
+      <div className="relative z-[1] grid grid-cols-1 items-start gap-[clamp(40px,6vw,90px)] lg:grid-cols-[1.35fr_1fr]">
         <div>
           <p ref={statementRef} className="font-display text-[clamp(26px,3.2vw,46px)] font-semibold leading-[1.14] tracking-[-0.02em]">
             {STATEMENT_WORDS.map((w, i) => (

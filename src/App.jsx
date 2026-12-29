@@ -93,6 +93,7 @@ export default function App() {
   }, [scrollToSection]);
 
   const openAudioLab = useCallback(() => {
+    audioRig.ensure();
     setScreen('audiolab');
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
@@ -337,11 +338,11 @@ export default function App() {
               onToast={showToast}
             />
             <Marquee />
-            <AboutSection repoTotal={repoTotal} />
-            <ProjectsSection repos={repos} onToast={showToast} />
+            <AboutSection repoTotal={repoTotal} accentHex={accent.hex} />
+            <ProjectsSection repos={repos} accentHex={accent.hex} onToast={showToast} />
             <MusicSection accentHex={accent.hex} onOpenAudioLab={openAudioLab} onToast={showToast} />
-            <StackRig accentRgb={accent.rgb} onToast={showToast} />
-            <AcademicSection />
+            <StackRig accentHex={accent.hex} accentRgb={accent.rgb} onToast={showToast} />
+            <AcademicSection accentHex={accent.hex} />
             <ContactSection accentHex={accent.hex} onToast={showToast} />
           </main>
         </div>

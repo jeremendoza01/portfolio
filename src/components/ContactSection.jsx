@@ -84,7 +84,7 @@ export default function ContactSection({ accentHex, onToast }) {
       id="contacto"
       ref={secRef}
       data-state="6"
-      className="relative mx-auto flex min-h-dvh max-w-[1440px] flex-col overflow-hidden px-[var(--pad)] pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[clamp(64px,10vh,150px)] lg:pb-10"
+      className="relative mx-auto flex min-h-dvh max-w-[1440px] flex-col px-[var(--pad)] pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[clamp(64px,10vh,150px)] lg:pb-10"
     >
       <P5AmbientField accentHex={accentHex} />
 

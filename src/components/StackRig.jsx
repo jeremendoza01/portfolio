@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { gsap, prefersReducedMotion } from '../lib/motion';
 import { audioRig } from '../audio/audioRig';
 import { BLACK_KEYS, SOFT_SKILLS, STACK_CATS, WHITE_KEYS } from '../data/portfolioData';
+import AudioMotionWave from './AudioMotionWave';
+import InteractiveSectionBg from './InteractiveSectionBg';
 
 const CAT_COLOR = {
   lang: 'var(--c-lang)',
@@ -10,14 +12,12 @@ const CAT_COLOR = {
   tool: 'var(--c-tool)',
 };
 
-export default function StackRig({ accentRgb, onToast }) {
+export default function StackRig({ accentHex = '#c8ff2e', onToast }) {
   const sectionRef = useRef(null);
-  const scopeRef = useRef(null);
   const langBarRefs = useRef([]);
-  const accentRgbRef = useRef(accentRgb);
-  accentRgbRef.current = accentRgb;
 
   const [audioMode, setAudioMode] = useState(audioRig.mode);
+  const [sectionVisible, setSectionVisible] = useState(false);
   const [activeMidis, setActiveMidis] = useState({});
   const [lcd, setLcd] = useState({
     cat: 'guitarra · listo',
@@ -107,63 +107,23 @@ export default function StackRig({ accentRgb, onToast }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [hotToMidi, pressKey]);
 
-  // Osciloscopio del LCD
+  // Visibilidad de la sección (activa atajos de teclado y pausa el analizador fuera de vista)
   useEffect(() => {
-    const cv = scopeRef.current;
     const sec = sectionRef.current;
-    if (!cv || !sec) return;
-    const ctx = cv.getContext('2d');
-    let W = 0;
-    let H = 0;
-
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      W = cv.clientWidth;
-      H = cv.clientHeight;
-      cv.width = W * dpr;
-      cv.height = H * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-    window.addEventListener('resize', resize);
+    if (!sec) return undefined;
 
     const io = new IntersectionObserver(
       (entries) => {
-        visibleRef.current = entries[0]?.isIntersecting ?? false;
+        const isVis = entries[0]?.isIntersecting ?? false;
+        visibleRef.current = isVis;
+        setSectionVisible(isVis);
       },
       { rootMargin: '100px' }
     );
     io.observe(sec);
 
-    let raf;
-    const draw = (now) => {
-      if (visibleRef.current) {
-        ctx.clearRect(0, 0, W, H);
-        const acc = accentRgbRef.current;
-        ctx.strokeStyle = `rgba(${acc},.85)`;
-        ctx.lineWidth = 1.5;
-        ctx.shadowColor = `rgba(${acc},.8)`;
-        ctx.shadowBlur = 6;
-        ctx.beginPath();
-        const d = audioRig.wave();
-        for (let x = 0; x <= W; x += 2) {
-          let y;
-          if (d) y = (d[Math.floor((x / W) * (d.length - 1))] / 128 - 1) * H * 0.95 + H / 2;
-          else y = H / 2 + Math.sin(x * 0.05 + now * 0.003) * 1.5;
-          if (x) ctx.lineTo(x, y);
-          else ctx.moveTo(x, y);
-        }
-        ctx.stroke();
-        ctx.shadowBlur = 0;
-      }
-      raf = requestAnimationFrame(draw);
-    };
-    raf = requestAnimationFrame(draw);
-
     return () => {
-      cancelAnimationFrame(raf);
       io.disconnect();
-      window.removeEventListener('resize', resize);
     };
   }, []);
 
@@ -206,9 +166,11 @@ export default function StackRig({ accentRgb, onToast }) {
       data-state="4"
       className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(64px,10vh,150px)]"
     >
+      <InteractiveSectionBg variant="matrix" accentHex={accentHex} />
+
       <div
         data-aos="fade-up"
-        className="mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
+        className="relative z-[1] mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
       >
         <span
           className="grid h-11 w-11 flex-none place-items-center self-center rounded-full border font-mono text-[13px]"
@@ -224,7 +186,7 @@ export default function StackRig({ accentRgb, onToast }) {
         </span>
       </div>
 
-      <p data-aos="fade-up" data-aos-delay="60" className="mb-10 max-w-[780px] text-[clamp(17px,1.55vw,20px)] text-[#8d8d97]">
+      <p data-aos="fade-up" data-aos-delay="60" className="relative z-[1] mb-10 max-w-[780px] text-[clamp(17px,1.55vw,20px)] text-[#8d8d97]">
         Mis herramientas, en forma de instrumento. <b className="text-[#ecebe6]">Tocá las teclas</b> (o usá tu teclado:{' '}
         <kbd>Z</kbd>–<kbd>M</kbd> y <kbd>Q</kbd>–<kbd>U</kbd>) y alterná entre{' '}
         <b className="text-[#ecebe6]">guitarra eléctrica Strat</b> o <b className="text-[#ecebe6]">guitarra acústica</b>.
@@ -233,7 +195,7 @@ export default function StackRig({ accentRgb, onToast }) {
       <div
         data-aos="fade-up"
         data-aos-delay="100"
-        className="rounded-[28px] border border-white/15 p-[clamp(16px,2.4vw,30px)]"
+        className="relative z-[1] rounded-[28px] border border-white/15 p-[clamp(16px,2.4vw,30px)]"
         style={{
           background: 'linear-gradient(180deg, #1a1a21, #111116)',
           boxShadow: '0 40px 80px -30px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .07)',
@@ -250,7 +212,12 @@ export default function StackRig({ accentRgb, onToast }) {
             className="lcd-scan relative h-24 overflow-hidden rounded-[14px] border border-[#23262a] bg-[#07090a]"
             style={{ boxShadow: 'inset 0 0 30px rgba(var(--acc-rgb), .06), inset 0 2px 8px rgba(0, 0, 0, .8)' }}
           >
-            <canvas ref={scopeRef} className="absolute inset-0 h-full w-full opacity-70" aria-hidden="true" />
+            <AudioMotionWave
+              accentHex={accentHex}
+              variant="lcd"
+              active={sectionVisible}
+              className="pointer-events-none absolute inset-0 opacity-85"
+            />
             <div
               className="relative z-[1] flex h-full flex-col justify-center px-3.5 font-mono sm:px-5"
               style={{ color: 'var(--acc)', textShadow: '0 0 8px rgba(var(--acc-rgb), .6)' }}
@@ -342,7 +309,7 @@ export default function StackRig({ accentRgb, onToast }) {
       </div>
 
       {/* Habilidades blandas e idiomas */}
-      <div className="mt-[18px] grid grid-cols-1 gap-[18px] lg:grid-cols-[1.3fr_1fr]">
+      <div className="relative z-[1] mt-[18px] grid grid-cols-1 gap-[18px] lg:grid-cols-[1.3fr_1fr]">
         <div data-aos="fade-right" className="rounded-[22px] border border-white/10 bg-[#111116] p-5 sm:p-7">
           <h3 className="mb-4 font-mono text-sm font-medium">
             <span style={{ color: 'var(--acc)' }}>#</span> habilidades blandas

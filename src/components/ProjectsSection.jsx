@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { gsap, prefersReducedMotion, refreshScrollEffects } from '../lib/motion';
 import { GH_REPOS_URL, LANG_COLORS } from '../data/portfolioData';
+import InteractiveSectionBg from './InteractiveSectionBg';
 
 function TiltCard({ className = '', delay = 0, children }) {
   const ref = useRef(null);
@@ -118,7 +119,7 @@ function ProjectLink({ href, icon = 'bxl-github', label, cursor = 'código', pri
   );
 }
 
-export default function ProjectsSection({ repos, onToast }) {
+export default function ProjectsSection({ repos, accentHex, onToast }) {
   const [lang, setLang] = useState('all');
   const [expanded, setExpanded] = useState(false);
   const [dogUrl, setDogUrl] = useState('');
@@ -172,9 +173,11 @@ export default function ProjectsSection({ repos, onToast }) {
 
   return (
     <section id="proyectos" data-state="2" className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(64px,10vh,150px)]">
+      <InteractiveSectionBg variant="blueprint" accentHex={accentHex} />
+
       <div
         data-aos="fade-up"
-        className="mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
+        className="relative z-[1] mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
       >
         <span className="grid h-11 w-11 flex-none place-items-center self-center rounded-full border font-mono text-[13px]" style={{ borderColor: 'var(--acc)', color: 'var(--acc)' }}>
           03
@@ -196,7 +199,7 @@ export default function ProjectsSection({ repos, onToast }) {
       </div>
 
       {/* Bento grid sincronizado con los repositorios reales de GitHub */}
-      <div className="grid grid-cols-1 gap-[18px] md:grid-cols-2 lg:grid-cols-3">
+      <div className="relative z-[1] grid grid-cols-1 gap-[18px] md:grid-cols-2 lg:grid-cols-3">
         {/* P-01 To-Do List v5 (Task Tracker) */}
         <TiltCard className="md:col-span-2">
           <div className="pvis-grid grid min-h-[210px] grid-cols-1 items-center gap-4 overflow-hidden border-b border-white/10 p-4 sm:h-[230px] sm:grid-cols-[1.15fr_1fr] sm:p-6">
@@ -710,7 +713,7 @@ export default function ProjectsSection({ repos, onToast }) {
       </div>
 
       {/* Archivo completo de repositorios de GitHub con link directo en cada uno */}
-      <div className="mt-14 sm:mt-20">
+      <div className="relative z-[1] mt-14 sm:mt-20">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:gap-3">
             <h3 className="max-w-full break-all font-mono text-[13px] font-medium sm:break-normal sm:text-[15px]">

@@ -72,15 +72,15 @@ export default function P5AmbientField({ accentHex = '#c8ff2e' }) {
               const dx = bx - pointer.x;
               const dy = by - pointer.y;
               const dist = Math.hypot(dx, dy);
-              const pull = dist < 190 ? (1 - dist / 190) : 0;
+              const pull = dist < 230 ? (1 - dist / 230) : 0;
 
-              const ox = pull > 0 && dist > 1 ? (dx / dist) * pull * 10 : 0;
-              const oy = pull > 0 && dist > 1 ? (dy / dist) * pull * 10 : 0;
+              const ox = pull > 0 && dist > 1 ? (dx / dist) * pull * 13 : 0;
+              const oy = pull > 0 && dist > 1 ? (dy / dist) * pull * 13 : 0;
 
-              const r = 1.15 + Math.max(0, wave) * 0.7 + pull * 2.1;
-              const alpha = 18 + Math.max(0, wave) * 18 + pull * 165;
+              const r = 1.45 + Math.max(0, wave) * 0.85 + pull * 2.6;
+              const alpha = 30 + Math.max(0, wave) * 26 + pull * 195;
 
-              if (pull > 0.14) p.fill(ar, ag, ab, alpha);
+              if (pull > 0.1) p.fill(ar, ag, ab, alpha);
               else p.fill(236, 235, 230, alpha);
 
               p.circle(bx + ox, by + oy, r * 2);
@@ -157,7 +157,11 @@ export default function P5AmbientField({ accentHex = '#c8ff2e' }) {
     <div
       ref={mountRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-0 overflow-hidden opacity-75"
+      style={{
+        maskImage: 'linear-gradient(to bottom, transparent 0%, black 12%, black 100%)',
+        WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 12%, black 100%)',
+      }}
+      className="pointer-events-none absolute inset-y-0 left-1/2 z-0 w-screen -translate-x-1/2 overflow-hidden opacity-95"
     />
   );
 }

@@ -103,6 +103,7 @@ class AudioRigEngine {
     this.noiseBuffer = null;
 
     this.analyser = null;
+    this.tap = null;
     this.timeData = null;
     this.freqData = null;
     this.bins48 = new Float32Array(48);
@@ -137,6 +138,7 @@ class AudioRigEngine {
     this.trackPlaying = false;
 
     this.listeners = new Set();
+    this.contextListeners = new Set();
     this.stringListeners = new Set();
     this.chordListeners = new Set();
 
@@ -178,6 +180,22 @@ class AudioRigEngine {
     return () => this.listeners.delete(fn);
   }
 
+  getAudioContext() {
+    return this.ctx;
+  }
+
+  getTapNode() {
+    return this.tap;
+  }
+
+  onContextReady(fn) {
+    this.contextListeners.add(fn);
+    if (this.ctx && this.tap) {
+      fn({ ctx: this.ctx, tap: this.tap });
+    }
+    return () => this.contextListeners.delete(fn);
+  }
+
   onStringTrigger(fn) {
     this.stringListeners.add(fn);
     return () => this.stringListeners.delete(fn);
@@ -216,7 +234,11 @@ class AudioRigEngine {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     if (!this.ctx) {
-      this.ctx = new AC();
+      try {
+        this.ctx = new AC({ latencyHint: 'interactive' });
+      } catch {
+        this.ctx = new AC();
+      }
 
       // Buffer de ruido reutilizable para redoblante, hi-hat y platos
       const nLen = Math.floor(this.ctx.sampleRate * 1.2);
@@ -381,18 +403,26 @@ class AudioRigEngine {
       this.sfx.connect(comp);
       this.sfx.connect(reverb);
 
-      // Analizador FFT maestro
+      // Analizador FFT maestro (baja latencia)
       this.analyser = this.ctx.createAnalyser();
       this.analyser.fftSize = 2048;
-      this.analyser.smoothingTimeConstant = 0.8;
+      this.analyser.smoothingTimeConstant = 0.35;
       this.timeData = new Uint8Array(this.analyser.fftSize);
       this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
 
+      // Tap maestro de solo lectura para analizadores externos (ej. audioMotion-analyzer)
+      // Nunca se conecta a ctx.destination para evitar acoples o duplicación de audio
+      this.tap = this.ctx.createGain();
+      this.tap.gain.value = 1;
+
       comp.connect(this.analyser);
+      comp.connect(this.tap);
       comp.connect(this.ctx.destination);
+
+      this.contextListeners.forEach((fn) => fn({ ctx: this.ctx, tap: this.tap }));
     }
 
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     this.preloadSamples();
     this.preloadCatSamples();
     return true;
@@ -894,7 +924,10 @@ class AudioRigEngine {
       this.micGain = this.ctx.createGain();
       this.micGain.gain.value = 2.4;
       this.micSource.connect(this.micGain);
+      // Solo hacia analizadores (nunca a ctx.destination) para evitar acople / feedback
       this.micGain.connect(this.analyser);
+      this.micGain.connect(this.tap);
+      if (this.ctx.state === 'suspended') await this.ctx.resume();
       this.micActive = true;
       this.enabled = true;
       this.emit();
@@ -983,6 +1016,7 @@ class AudioRigEngine {
       this.sysGain.gain.value = 1.35;
       this.sysSource.connect(this.sysGain);
       this.sysGain.connect(this.analyser);
+      this.sysGain.connect(this.tap);
 
       this.sysActive = true;
       this.sysLabel = label;
@@ -1050,6 +1084,7 @@ class AudioRigEngine {
       this.trackGain.gain.value = 0.82;
       this.trackSource.connect(this.trackGain);
       this.trackGain.connect(this.analyser);
+      this.trackGain.connect(this.tap);
       this.trackGain.connect(this.ctx.destination);
     }
 
@@ -1060,6 +1095,7 @@ class AudioRigEngine {
     this.enabled = true;
 
     try {
+      if (this.ctx.state === 'suspended') await this.ctx.resume();
       await this.trackEl.play();
       this.trackPlaying = true;
       this.emit();
@@ -1082,6 +1118,7 @@ class AudioRigEngine {
     if (this.trackEl.paused) {
       if (this.micActive) this.stopMic();
       if (this.sysActive) this.stopSystemAudio();
+      if (this.ctx.state === 'suspended') await this.ctx.resume();
       await this.trackEl.play();
       this.trackPlaying = true;
     } else {

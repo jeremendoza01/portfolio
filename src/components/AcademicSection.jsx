@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { gsap, prefersReducedMotion } from '../lib/motion';
 import { ACADEMIC_PROGRAMS, RELEVANT_SUBJECTS } from '../data/portfolioData';
+import InteractiveSectionBg from './InteractiveSectionBg';
 
-export default function AcademicSection() {
+export default function AcademicSection({ accentHex }) {
   const sectionRef = useRef(null);
   const barRefs = useRef([]);
   const metricRefs = useRef([]);
@@ -54,9 +55,11 @@ export default function AcademicSection() {
 
   return (
     <section ref={sectionRef} id="academia" data-state="5" className="relative mx-auto max-w-[1440px] px-[var(--pad)] py-[clamp(64px,10vh,150px)]">
+      <InteractiveSectionBg variant="topography" accentHex={accentHex} />
+
       <div
         data-aos="fade-up"
-        className="mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
+        className="relative z-[1] mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
       >
         <span
           className="grid h-11 w-11 flex-none place-items-center self-center rounded-full border font-mono text-[13px]"
@@ -72,7 +75,7 @@ export default function AcademicSection() {
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-2">
+      <div className="relative z-[1] grid grid-cols-1 gap-[18px] lg:grid-cols-2">
         {ACADEMIC_PROGRAMS.map((p, idx) => (
           <article
             key={p.title}
@@ -153,7 +156,7 @@ export default function AcademicSection() {
         ))}
       </div>
 
-      <div className="mt-[18px] grid grid-cols-1 gap-[18px] lg:grid-cols-[1.3fr_1fr]">
+      <div className="relative z-[1] mt-[18px] grid grid-cols-1 gap-[18px] lg:grid-cols-[1.3fr_1fr]">
         <div data-aos="fade-right" className="rounded-[22px] border border-white/10 bg-[#111116] p-5 sm:p-7">
           <h4 className="mb-4 font-mono text-[13.5px] font-medium">
             <span style={{ color: 'var(--acc)' }}>#</span> materias relevantes cursadas
