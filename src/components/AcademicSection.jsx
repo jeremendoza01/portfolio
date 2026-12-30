@@ -1,10 +1,15 @@
+import SectionSignature from './anime/SectionSignature';
 import { useEffect, useRef } from 'react';
 import { gsap, prefersReducedMotion } from '../lib/motion';
 import { ACADEMIC_PROGRAMS, RELEVANT_SUBJECTS } from '../data/portfolioData';
 import InteractiveSectionBg from './InteractiveSectionBg';
+import AcademicConstellation from './anime/AcademicConstellation';
+import LottieScrubFigure from './lottie/LottieScrubFigure';
+import academicBlueprint from '../assets/lottie/academic-blueprint.json';
 
 export default function AcademicSection({ accentHex }) {
   const sectionRef = useRef(null);
+  const techCardRef = useRef(null);
   const barRefs = useRef([]);
   const metricRefs = useRef([]);
 
@@ -61,6 +66,7 @@ export default function AcademicSection({ accentHex }) {
         data-aos="fade-up"
         className="relative z-[1] mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
       >
+        <SectionSignature />
         <span
           className="grid h-11 w-11 flex-none place-items-center self-center rounded-full border font-mono text-[13px]"
           style={{ borderColor: 'var(--acc)', color: 'var(--acc)' }}
@@ -70,9 +76,19 @@ export default function AcademicSection({ accentHex }) {
         <h2 className="font-display text-[clamp(32px,5.8vw,88px)] font-extrabold uppercase leading-[0.95] tracking-[-0.03em]">
           Historia Académica
         </h2>
-        <span className="w-full font-mono text-xs text-[#8d8d97] md:ml-auto md:w-auto">
-          UNViMe · formación técnica
-        </span>
+        <div className="flex w-full items-center justify-between gap-4 md:ml-auto md:w-auto md:self-center">
+          <LottieScrubFigure
+            animationData={academicBlueprint}
+            triggerRef={sectionRef}
+            start="top 84%"
+            end="bottom 54%"
+            scrub={0.45}
+            className="hidden h-[52px] w-[120px] opacity-90 lg:block"
+          />
+          <span className="font-mono text-xs text-[#8d8d97]">
+            UNViMe · formación técnica
+          </span>
+        </div>
       </div>
 
       <div className="relative z-[1] grid grid-cols-1 gap-[18px] lg:grid-cols-2">
@@ -109,6 +125,8 @@ export default function AcademicSection({ accentHex }) {
                 />
               </div>
             </div>
+
+            <AcademicConstellation approved={p.approved} total={p.total} />
 
             <div className="mt-6 grid grid-cols-2 gap-3.5 border-t border-white/10 pt-5 font-mono sm:grid-cols-3">
               <div className="flex flex-col gap-1">
@@ -173,7 +191,11 @@ export default function AcademicSection({ accentHex }) {
           </ul>
         </div>
 
-        <div data-aos="fade-left" className="rounded-[22px] border border-white/10 bg-[#111116] p-5 sm:p-7">
+        <div
+          ref={techCardRef}
+          data-aos="fade-left"
+          className="flex flex-col rounded-[22px] border border-white/10 bg-[#111116] p-5 sm:p-7"
+        >
           <div className="flex items-center justify-between gap-2 font-mono text-[11.5px] text-[#8d8d97]">
             <span style={{ color: 'var(--acc)' }}>2014 — 2020</span>
             <span>SECUNDARIO TÉCNICO</span>
@@ -184,8 +206,22 @@ export default function AcademicSection({ accentHex }) {
           <p className="text-[15px] text-[#8d8d97]">
             Escuela Secundaria Gdor. Elías Adre — base técnica en circuitos, lógica y resolución práctica de problemas antes de pasar al software.
           </p>
+          <div className="mt-auto flex items-center justify-between gap-3 border-t border-white/10 pt-4">
+            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8d8d97]">
+              cad · circuito orbital
+            </span>
+            <LottieScrubFigure
+              animationData={academicBlueprint}
+              triggerRef={techCardRef}
+              start="top 92%"
+              end="center 46%"
+              scrub={0.4}
+              className="h-[54px] w-[124px] opacity-90"
+            />
+          </div>
         </div>
       </div>
     </section>
   );
 }
+

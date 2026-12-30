@@ -23,10 +23,19 @@ export default function StudioIntroView({
   const pinRefs = useRef({});
   const chordStepRef = useRef(0);
   const leavingRef = useRef(false);
+  const leaveTimerRef = useRef(0);
   const triggerHotspotRef = useRef(null);
 
   const [hovered, setHovered] = useState({ id: null, label: '' });
   const [leavingToLab, setLeavingToLab] = useState(false);
+  const [webglFallback, setWebglFallback] = useState(false);
+
+  useEffect(() => {
+    leavingRef.current = false;
+    return () => {
+      clearTimeout(leaveTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     sceneRef.current?.setAccent(accentHex);
@@ -94,9 +103,15 @@ export default function StudioIntroView({
         leavingRef.current = true;
         setLeavingToLab(true);
         sceneRef.current?.focusOn('audio');
-        if (!audioRig.enabled) audioRig.setEnabled(true);
-        audioRig.pluck(164.81, 1.5, 0.72, { acoustic: false });
-        setTimeout(() => onEnterAudioLab?.(), 480);
+        try {
+          if (!audioRig.enabled) audioRig.setEnabled(true);
+          audioRig.ensure();
+          audioRig.pluck(164.81, 1.5, 0.72, { acoustic: false });
+        } catch {
+          // Garantiza abrir el Audio Lab incluso si el audio falla
+        }
+        clearTimeout(leaveTimerRef.current);
+        leaveTimerRef.current = setTimeout(() => onEnterAudioLab?.(), 480);
         return;
       }
 
@@ -149,78 +164,88 @@ export default function StudioIntroView({
     let cancelled = false;
     let cleanup = null;
 
-    import('../three/StudioRoomScene').then(({ StudioRoomScene }) => {
-      if (cancelled) return;
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    import('../three/StudioRoomScene')
+      .then(({ StudioRoomScene }) => {
+        if (cancelled || !mountRef.current) return;
+        const reduced = prefersReducedMotion();
 
-      const scene = new StudioRoomScene({
-        container: mount,
-        accentHex,
-        reducedMotion: reduced,
-        onSelectHotspot: (id, meta) => triggerHotspotRef.current?.(id, meta),
-        onHoverHotspot: (id, label) => {
-          setHovered({ id, label });
-        },
-        onCatPet: () => {
-          audioRig.purr(2.0);
-          onToast?.('Chimuelo ronronea feliz 🐾');
-        },
-        onUpdateAnchors: (coords) => {
-          PIN_ITEMS.forEach((item) => {
-            const el = pinRefs.current[item.id];
-            const c = coords[item.id];
-            if (!el || !c) return;
-            el.style.transform = `translate3d(${c.x.toFixed(1)}px, ${c.y.toFixed(1)}px, 0)`;
-            el.style.opacity = c.visible ? '1' : '0';
+        let scene;
+        try {
+          scene = new StudioRoomScene({
+            container: mount,
+            accentHex,
+            reducedMotion: reduced,
+            onSelectHotspot: (id, meta) => triggerHotspotRef.current?.(id, meta),
+            onHoverHotspot: (id, label) => {
+              setHovered({ id, label });
+            },
+            onCatPet: () => {
+              audioRig.purr(2.0);
+              onToast?.('Chimuelo ronronea feliz 🐾');
+            },
+            onUpdateAnchors: (coords) => {
+              PIN_ITEMS.forEach((item) => {
+                const el = pinRefs.current[item.id];
+                const c = coords[item.id];
+                if (!el || !c) return;
+                el.style.transform = `translate3d(${c.x.toFixed(1)}px, ${c.y.toFixed(1)}px, 0)`;
+                el.style.opacity = c.visible ? '1' : '0';
+              });
+            },
           });
-        },
-      });
-
-      scene.setTelemetryGetter(() => audioRig.getTelemetry());
-      sceneRef.current = scene;
-
-      const onResize = () => scene.resize();
-      window.addEventListener('resize', onResize);
-      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
-      ro?.observe(mount);
-
-      const isUi = (t) => Boolean(t?.closest('button, a, [data-studio-ui]'));
-      const onMove = (e) => {
-        if (isUi(e.target)) return;
-        scene.handlePointerMove(e.clientX, e.clientY, mount.getBoundingClientRect(), e.pointerType);
-      };
-      const onDown = (e) => {
-        if (isUi(e.target)) return;
-        scene.handlePointerDown(e.clientX, e.clientY, e.pointerType);
-      };
-      const onUp = (e) => {
-        if (isUi(e.target)) {
-          scene.drag.active = false;
+        } catch {
+          setWebglFallback(true);
           return;
         }
-        scene.handlePointerUp(e.clientX, e.clientY, mount.getBoundingClientRect());
-      };
-      const onCancel = () => scene.handlePointerCancel();
-      const onLeave = () => scene.handlePointerLeave();
 
-      mount.addEventListener('pointermove', onMove, { passive: true });
-      mount.addEventListener('pointerdown', onDown);
-      mount.addEventListener('pointerleave', onLeave);
-      window.addEventListener('pointerup', onUp);
-      window.addEventListener('pointercancel', onCancel);
+        scene.setTelemetryGetter(() => audioRig.getTelemetry());
+        sceneRef.current = scene;
 
-      cleanup = () => {
-        ro?.disconnect();
-        window.removeEventListener('resize', onResize);
-        mount.removeEventListener('pointermove', onMove);
-        mount.removeEventListener('pointerdown', onDown);
-        mount.removeEventListener('pointerleave', onLeave);
-        window.removeEventListener('pointerup', onUp);
-        window.removeEventListener('pointercancel', onCancel);
-        scene.dispose();
-        sceneRef.current = null;
-      };
-    });
+        const onResize = () => scene.resize();
+        window.addEventListener('resize', onResize);
+        const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+        ro?.observe(mount);
+
+        const isUi = (t) => Boolean(t?.closest('button, a, [data-studio-ui]'));
+        const onMove = (e) => {
+          if (isUi(e.target)) return;
+          scene.handlePointerMove(e.clientX, e.clientY, mount.getBoundingClientRect(), e.pointerType);
+        };
+        const onDown = (e) => {
+          if (isUi(e.target)) return;
+          scene.handlePointerDown(e.clientX, e.clientY, e.pointerType);
+        };
+        const onUp = (e) => {
+          if (isUi(e.target)) {
+            scene.drag.active = false;
+            return;
+          }
+          scene.handlePointerUp(e.clientX, e.clientY, mount.getBoundingClientRect());
+        };
+        const onCancel = () => scene.handlePointerCancel();
+        const onLeave = () => scene.handlePointerLeave();
+
+        mount.addEventListener('pointermove', onMove, { passive: true });
+        mount.addEventListener('pointerdown', onDown);
+        mount.addEventListener('pointerleave', onLeave);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onCancel);
+
+        cleanup = () => {
+          ro?.disconnect();
+          window.removeEventListener('resize', onResize);
+          mount.removeEventListener('pointermove', onMove);
+          mount.removeEventListener('pointerdown', onDown);
+          mount.removeEventListener('pointerleave', onLeave);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onCancel);
+          scene.dispose();
+          sceneRef.current = null;
+        };
+      })
+      .catch(() => {
+        if (!cancelled) setWebglFallback(true);
+      });
 
     return () => {
       cancelled = true;
@@ -240,6 +265,23 @@ export default function StudioIntroView({
     >
       {/* Escena Three.js del Estudio (pan-y deja scrollear la página en vertical sin trabarse en móvil) */}
       <div ref={mountRef} className="absolute inset-0 z-[1] touch-pan-y cursor-grab active:cursor-grabbing" />
+
+      {/* Respaldo elegante si el dispositivo no soporta WebGL o está sin aceleración 3D */}
+      {webglFallback && (
+        <div className="pointer-events-none absolute inset-0 z-[2] grid place-items-center bg-[radial-gradient(circle_at_50%_40%,rgba(var(--acc-rgb),0.12),#06070a_65%)] px-6 text-center">
+          <div className="max-w-md rounded-2xl border border-white/10 bg-[#0c0d13]/85 px-6 py-5 backdrop-blur-md">
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.14em]" style={{ color: 'var(--acc)' }}>
+              ● modo ligero activo
+            </span>
+            <p className="mt-2 font-display text-lg font-bold text-[#ecebe6]">
+              Vista 3D no disponible en este navegador
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[#8d8d97]">
+              Podés recorrer el portfolio completo, escuchar música y probar el stack normalmente.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Viñeta cinematográfica + scrim inferior para legibilidad del pie */}
       <div

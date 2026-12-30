@@ -387,15 +387,44 @@ class AudioRigEngine {
       acAir.connect(comp);
       acAir.connect(reverb);
 
-      // --- BUS 4: BATERÍA DE ESTUDIO ---
+      // --- BUS 4: BATERÍA DE ESTUDIO (calidez analógica + pegada limpia) ---
       this.drumIn = this.ctx.createGain();
-      this.drumIn.gain.value = 0.72;
+      this.drumIn.gain.value = 0.78;
+      const drumSat = this.ctx.createWaveShaper();
+      drumSat.curve = this.makeTubeCurve(1.15);
+      drumSat.oversample = '2x';
+      const drumPunch = this.ctx.createBiquadFilter();
+      drumPunch.type = 'peaking';
+      drumPunch.frequency.value = 95;
+      drumPunch.Q.value = 0.9;
+      drumPunch.gain.value = 2.2;
+      const drumAir = this.ctx.createBiquadFilter();
+      drumAir.type = 'highshelf';
+      drumAir.frequency.value = 6500;
+      drumAir.gain.value = 1.6;
       const drumRev = this.ctx.createGain();
-      drumRev.gain.value = 0.17;
-      this.drumIn.connect(comp);
-      this.drumIn.connect(drumRev);
+      drumRev.gain.value = 0.14;
+      this.drumIn.connect(drumSat);
+      drumSat.connect(drumPunch);
+      drumPunch.connect(drumAir);
+      drumAir.connect(comp);
+      drumAir.connect(drumRev);
       drumRev.connect(reverb);
       this.openHatGain = null;
+
+      // --- BUS 5: BAJO 808 / SYNTH GROOVE (sub compacto y musical) ---
+      this.bassIn = this.ctx.createGain();
+      this.bassIn.gain.value = 0.52;
+      const bassHp = this.ctx.createBiquadFilter();
+      bassHp.type = 'highpass';
+      bassHp.frequency.value = 30;
+      const bassLp = this.ctx.createBiquadFilter();
+      bassLp.type = 'lowpass';
+      bassLp.frequency.value = 1100;
+      this.bassIn.connect(bassHp);
+      bassHp.connect(bassLp);
+      bassLp.connect(comp);
+      this.activeBassGain = null;
 
       // --- BUS 6: SFX LIMPIO (Chimuelo, fanfarria) ---
       this.sfx = this.ctx.createGain();
@@ -403,10 +432,10 @@ class AudioRigEngine {
       this.sfx.connect(comp);
       this.sfx.connect(reverb);
 
-      // Analizador FFT maestro (baja latencia)
+      // Analizador FFT maestro (latencia ultrabaja para respuesta visual instantánea)
       this.analyser = this.ctx.createAnalyser();
-      this.analyser.fftSize = 2048;
-      this.analyser.smoothingTimeConstant = 0.35;
+      this.analyser.fftSize = 1024;
+      this.analyser.smoothingTimeConstant = 0.12;
       this.timeData = new Uint8Array(this.analyser.fftSize);
       this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
 
@@ -436,9 +465,13 @@ class AudioRigEngine {
       .then((arr) => ctx.decodeAudioData(arr))
       .then((buf) => {
         if (buf) this.catPurrBuffer = buf;
+        else this.catSamplesPromise = null;
         return this.catPurrBuffer;
       })
-      .catch(() => null);
+      .catch(() => {
+        this.catSamplesPromise = null;
+        return null;
+      });
     return this.catSamplesPromise;
   }
 
@@ -475,6 +508,7 @@ class AudioRigEngine {
     this.samplesPromise = Promise.all(jobs).then(() => {
       Object.values(this.samples).forEach((arr) => arr.sort((a, b) => a.midi - b.midi));
       this.samplesReady = this.samples.electric.length > 0 || this.samples.acoustic.length > 0;
+      if (!this.samplesReady) this.samplesPromise = null;
       this.emit();
       return this.samplesReady;
     });
@@ -597,37 +631,46 @@ class AudioRigEngine {
     }
   }
 
-  // --- Batería de estudio / MPC con pegada cálida, ghost notes y choke de hi-hat ---
-  playKick(vel = 0.85, tight = false) {
+  // --- Batería de estudio / MPC con kits dedicados, timing preciso (`when`), percusión y bajo 808/synth ---
+  playKick(vel = 0.85, tight = false, when = null, kit = 'boombap') {
     if (!this.ctx || !this.drumIn) return;
-    const t = this.ctx.currentTime;
+    const t = Math.max(this.ctx.currentTime, when ?? this.ctx.currentTime);
+    const isTrap = kit === 'trap';
+    const isHouse = kit === 'house';
+    const isDnb = kit === 'dnb';
+    const isRock = kit === 'rock';
+
+    const startHz = isDnb ? 192 : isHouse ? 172 : isTrap ? 152 : isRock ? 138 : tight ? 158 : 146;
+    const midHz = isDnb ? 60 : isHouse ? 52 : isTrap ? 46 : isRock ? 48 : 47;
+    const endHz = isDnb ? 48 : isHouse ? 44 : isTrap ? 34 : 38;
+    const decay = isTrap ? 0.36 : isDnb ? 0.15 : isHouse ? 0.21 : isRock ? 0.28 : tight ? 0.2 : 0.27;
 
     // Sub + cuerpo principal del bombo
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(tight ? 156 : 142, t);
-    osc.frequency.exponentialRampToValueAtTime(tight ? 52 : 47, t + (tight ? 0.045 : 0.058));
-    osc.frequency.exponentialRampToValueAtTime(tight ? 44 : 37, t + (tight ? 0.16 : 0.24));
+    osc.frequency.setValueAtTime(startHz, t);
+    osc.frequency.exponentialRampToValueAtTime(midHz, t + (isDnb || isHouse ? 0.036 : 0.052));
+    osc.frequency.exponentialRampToValueAtTime(endHz, t + decay * 0.82);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vel * 1.05, t + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + (tight ? 0.19 : 0.29));
+    g.gain.linearRampToValueAtTime(vel * (isTrap ? 1.12 : 1.06), t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
     osc.connect(g);
     g.connect(this.drumIn);
     osc.start(t);
-    osc.stop(t + 0.31);
+    osc.stop(t + decay + 0.03);
 
     // Golpe armónico medio-grave (hace que el bombo golpee firme en parlantes de celular y auriculares)
     const punch = this.ctx.createOscillator();
     const punchLp = this.ctx.createBiquadFilter();
     const punchG = this.ctx.createGain();
     punch.type = 'triangle';
-    punch.frequency.setValueAtTime(220, t);
-    punch.frequency.exponentialRampToValueAtTime(68, t + 0.042);
+    punch.frequency.setValueAtTime(isDnb ? 260 : isHouse ? 240 : 215, t);
+    punch.frequency.exponentialRampToValueAtTime(isDnb ? 78 : 66, t + 0.038);
     punchLp.type = 'lowpass';
-    punchLp.frequency.value = tight ? 720 : 540;
-    punchG.gain.setValueAtTime(vel * 0.42, t);
-    punchG.gain.exponentialRampToValueAtTime(0.0001, t + 0.068);
+    punchLp.frequency.value = isHouse || isDnb ? 820 : tight ? 700 : 560;
+    punchG.gain.setValueAtTime(vel * (isRock ? 0.48 : 0.42), t);
+    punchG.gain.exponentialRampToValueAtTime(0.0001, t + 0.064);
     punch.connect(punchLp);
     punchLp.connect(punchG);
     punchG.connect(this.drumIn);
@@ -640,11 +683,11 @@ class AudioRigEngine {
       click.buffer = this.noiseBuffer;
       const bp = this.ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = tight ? 3400 : 2500;
-      bp.Q.value = 1.8;
+      bp.frequency.value = isHouse || isDnb ? 3800 : tight ? 3200 : 2500;
+      bp.Q.value = 1.7;
       const cg = this.ctx.createGain();
-      cg.gain.setValueAtTime(vel * (tight ? 0.24 : 0.14), t);
-      cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.013);
+      cg.gain.setValueAtTime(vel * (isHouse || isDnb ? 0.28 : isRock ? 0.22 : 0.16), t);
+      cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
       click.connect(bp);
       bp.connect(cg);
       cg.connect(this.drumIn);
@@ -653,9 +696,18 @@ class AudioRigEngine {
     }
   }
 
-  playSnare(vel = 0.65, brush = false, ghost = false) {
+  playSnare(vel = 0.65, brush = false, ghost = false, when = null, kit = 'boombap') {
     if (!this.ctx || !this.drumIn || !this.noiseBuffer) return;
-    const t = this.ctx.currentTime;
+    const t = Math.max(this.ctx.currentTime, when ?? this.ctx.currentTime);
+    const isTrap = kit === 'trap';
+    const isHouse = kit === 'house';
+    const isDnb = kit === 'dnb';
+    const isRock = kit === 'rock';
+
+    // En House / Trap principales, sumar un micro-clap en capas para pegada moderna
+    if (!ghost && !brush && (isHouse || isTrap)) {
+      this.playClap(vel * (isHouse ? 0.68 : 0.52), t);
+    }
 
     // Bordonas / ruido filtrado
     const noise = this.ctx.createBufferSource();
@@ -663,19 +715,19 @@ class AudioRigEngine {
 
     const hp = this.ctx.createBiquadFilter();
     hp.type = brush ? 'bandpass' : 'highpass';
-    hp.frequency.value = brush ? 2600 : ghost ? 1700 : 1150;
+    hp.frequency.value = brush ? 2600 : ghost ? 1850 : isDnb ? 1500 : isTrap ? 1400 : isRock ? 980 : 1180;
     hp.Q.value = brush ? 1.0 : 0.75;
 
     const wirePeak = this.ctx.createBiquadFilter();
     wirePeak.type = 'peaking';
-    wirePeak.frequency.value = ghost ? 2600 : 2300;
-    wirePeak.Q.value = 1.2;
-    wirePeak.gain.value = ghost ? 2.5 : 4.5;
+    wirePeak.frequency.value = isDnb ? 2900 : isTrap ? 2700 : ghost ? 2600 : 2250;
+    wirePeak.Q.value = 1.25;
+    wirePeak.gain.value = ghost ? 2.6 : 4.8;
 
     const ng = this.ctx.createGain();
-    const wireDur = ghost ? 0.085 : brush ? 0.14 : 0.195;
+    const wireDur = ghost ? 0.078 : brush ? 0.14 : isDnb ? 0.135 : isTrap ? 0.16 : isRock ? 0.24 : 0.19;
     ng.gain.setValueAtTime(0.0001, t);
-    ng.gain.linearRampToValueAtTime(vel * (ghost ? 0.44 : brush ? 0.42 : 0.72), t + 0.002);
+    ng.gain.linearRampToValueAtTime(vel * (ghost ? 0.42 : brush ? 0.42 : isHouse ? 0.58 : 0.74), t + 0.002);
     ng.gain.exponentialRampToValueAtTime(0.0001, t + wireDur);
 
     noise.connect(hp);
@@ -685,55 +737,83 @@ class AudioRigEngine {
     noise.start(t);
     noise.stop(t + wireDur + 0.03);
 
-    // Cuerpo del tambor (tono de madera/parche)
+    // Cuerpo del tambor (tono de madera/parche afinado por género)
     if (!brush) {
       const body = this.ctx.createOscillator();
       body.type = 'triangle';
-      body.frequency.setValueAtTime(ghost ? 215 : 196, t);
-      body.frequency.exponentialRampToValueAtTime(ghost ? 148 : 122, t + (ghost ? 0.035 : 0.058));
+      const bodyStart = isDnb ? 248 : isTrap ? 225 : isRock ? 182 : ghost ? 218 : 202;
+      const bodyEnd = isDnb ? 156 : isTrap ? 138 : isRock ? 108 : ghost ? 152 : 126;
+      body.frequency.setValueAtTime(bodyStart, t);
+      body.frequency.exponentialRampToValueAtTime(bodyEnd, t + (ghost ? 0.032 : 0.052));
       const bg = this.ctx.createGain();
-      bg.gain.setValueAtTime(vel * (ghost ? 0.3 : 0.52), t);
-      bg.gain.exponentialRampToValueAtTime(0.0001, t + (ghost ? 0.062 : 0.115));
+      bg.gain.setValueAtTime(vel * (ghost ? 0.28 : isDnb ? 0.58 : 0.52), t);
+      bg.gain.exponentialRampToValueAtTime(0.0001, t + (ghost ? 0.058 : isRock ? 0.13 : 0.105));
       body.connect(bg);
       bg.connect(this.drumIn);
       body.start(t);
-      body.stop(t + 0.13);
+      body.stop(t + 0.145);
 
-      // Crack inicial en golpes principales (pegada clásica boom bap / breakbeat)
+      // Crack inicial en golpes principales
       if (!ghost) {
         const crack = this.ctx.createBufferSource();
         crack.buffer = this.noiseBuffer;
         const cbp = this.ctx.createBiquadFilter();
         cbp.type = 'bandpass';
-        cbp.frequency.value = 3400;
-        cbp.Q.value = 1.5;
+        cbp.frequency.value = isDnb ? 3900 : 3400;
+        cbp.Q.value = 1.6;
         const cg = this.ctx.createGain();
-        cg.gain.setValueAtTime(vel * 0.34, t);
-        cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
+        cg.gain.setValueAtTime(vel * 0.36, t);
+        cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.016);
         crack.connect(cbp);
         cbp.connect(cg);
         cg.connect(this.drumIn);
         crack.start(t);
-        crack.stop(t + 0.024);
+        crack.stop(t + 0.022);
       }
     }
   }
 
-  playHiHat(vel = 0.26, open = false) {
+  playClap(vel = 0.55, when = null) {
     if (!this.ctx || !this.drumIn || !this.noiseBuffer) return;
-    const t = this.ctx.currentTime;
+    const t = Math.max(this.ctx.currentTime, when ?? this.ctx.currentTime);
+    // 3 micro-palmadas escalonadas (0ms, 9ms, 18ms) + cola seca de estudio
+    [0, 0.009, 0.018].forEach((offset, idx) => {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1480 + idx * 140;
+      bp.Q.value = 1.5;
+      const g = this.ctx.createGain();
+      const dur = idx === 2 ? 0.15 : 0.022;
+      g.gain.setValueAtTime(0.0001, t + offset);
+      g.gain.linearRampToValueAtTime(vel * (idx === 2 ? 0.72 : 0.58), t + offset + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + offset + dur);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.drumIn);
+      src.start(t + offset);
+      src.stop(t + offset + dur + 0.02);
+    });
+  }
 
-    // Choke realista: un hi-hat cerrado corta instantáneamente al hi-hat abierto que venía sonando
+  playHiHat(vel = 0.26, open = false, when = null, kit = 'boombap') {
+    if (!this.ctx || !this.drumIn || !this.noiseBuffer) return;
+    const t = Math.max(this.ctx.currentTime, when ?? this.ctx.currentTime);
+
+    // Choke realista: un hi-hat cerrado corta instantáneamente al hi-hat abierto previo
     if (!open && this.openHatGain) {
       try {
         this.openHatGain.gain.cancelScheduledValues(t);
         this.openHatGain.gain.setValueAtTime(Math.max(0.0001, this.openHatGain.gain.value), t);
-        this.openHatGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.014);
+        this.openHatGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
       } catch {}
       this.openHatGain = null;
     }
 
-    const dur = open ? 0.26 : 0.048;
+    const isTrap = kit === 'trap';
+    const isHouse = kit === 'house';
+    const dur = open ? (isHouse ? 0.28 : 0.24) : isTrap ? 0.036 : 0.046;
     const hatOut = this.ctx.createGain();
     hatOut.gain.setValueAtTime(0.0001, t);
     hatOut.gain.linearRampToValueAtTime(vel, t + 0.002);
@@ -741,46 +821,208 @@ class AudioRigEngine {
     hatOut.connect(this.drumIn);
     if (open) this.openHatGain = hatOut;
 
-    // Capa principal de platillo (ruido filtrado brillante)
+    // Capa principal de platillo (ruido filtrado sedoso)
     const noise = this.ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
     const hp = this.ctx.createBiquadFilter();
     hp.type = 'highpass';
-    hp.frequency.value = open ? 5600 : 7200;
+    hp.frequency.value = open ? 5800 : isTrap ? 8200 : 7200;
     noise.connect(hp);
     hp.connect(hatOut);
     noise.start(t);
     noise.stop(t + dur + 0.025);
 
-    // Brillo metálico sutil (parciales inarmónicos tipo platillo real / drum machine)
-    const metalHp = this.ctx.createBiquadFilter();
-    metalHp.type = 'highpass';
-    metalHp.frequency.value = 7600;
+    // Clúster metálico inarmónico estilo TR-808 / platillo real
+    const metalBp = this.ctx.createBiquadFilter();
+    metalBp.type = 'bandpass';
+    metalBp.frequency.value = open ? 8600 : 9800;
+    metalBp.Q.value = 1.2;
     const metalG = this.ctx.createGain();
-    metalG.gain.value = 0.16;
-    metalHp.connect(metalG);
+    metalG.gain.value = 0.14;
+    metalBp.connect(metalG);
     metalG.connect(hatOut);
 
-    [3840, 5370].forEach((freq) => {
+    [263, 400, 421, 474, 587, 845].forEach((baseF) => {
       const osc = this.ctx.createOscillator();
       osc.type = 'square';
-      osc.frequency.value = freq;
-      osc.connect(metalHp);
+      osc.frequency.value = baseF * 9.5;
+      osc.connect(metalBp);
       osc.start(t);
       osc.stop(t + dur + 0.02);
     });
   }
 
-  playCrash(vel = 0.28) {
+  // Percusión musical por género (Fila 4 del Beat Maker): clap, rimshot, tom, shaker o ride
+  playPerc(vel = 0.45, accent = false, when = null, kit = 'boombap') {
     if (!this.ctx || !this.drumIn || !this.noiseBuffer) return;
-    const t = this.ctx.currentTime;
+    const t = Math.max(this.ctx.currentTime, when ?? this.ctx.currentTime);
+
+    if (kit === 'trap') {
+      if (!accent) {
+        this.playClap(vel * 0.9, t);
+      } else {
+        // Campana / triángulo sutil tipo Trap / Memphis
+        const osc = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc2.type = 'sine';
+        osc.frequency.value = 1480;
+        osc2.frequency.value = 2215;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vel * 0.34, t + 0.002);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+        osc.connect(g);
+        osc2.connect(g);
+        g.connect(this.drumIn);
+        osc.start(t);
+        osc2.start(t);
+        osc.stop(t + 0.24);
+        osc2.stop(t + 0.24);
+      }
+      return;
+    }
+
+    if (kit === 'rock') {
+      if (accent) {
+        this.playCrash(vel * 0.55, t);
+        return;
+      }
+      // Tom de piso / rack resonante
+      const tom = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      tom.type = 'triangle';
+      tom.frequency.setValueAtTime(165, t);
+      tom.frequency.exponentialRampToValueAtTime(86, t + 0.14);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vel * 0.78, t + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+      tom.connect(g);
+      g.connect(this.drumIn);
+      tom.start(t);
+      tom.stop(t + 0.26);
+      return;
+    }
+
+    if (kit === 'house' && !accent) {
+      // Clap 909 limpio
+      this.playClap(vel * 0.85, t);
+      return;
+    }
+
+    if (accent) {
+      // Shaker / pandereta fina con envolvente orgánica
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = kit === 'dnb' ? 8800 : 6600;
+      bp.Q.value = 1.6;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vel * 0.42, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.drumIn);
+      src.start(t);
+      src.stop(t + 0.09);
+      return;
+    }
+
+    // Rimshot / woodblock percusivo cálido (Boom Bap, Funk, House perc, DnB)
+    const rim = this.ctx.createOscillator();
+    const bp = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    rim.type = 'triangle';
+    const baseHz = kit === 'house' ? 520 : kit === 'dnb' ? 680 : 440;
+    rim.frequency.setValueAtTime(baseHz * 1.45, t);
+    rim.frequency.exponentialRampToValueAtTime(baseHz, t + 0.016);
+    bp.type = 'bandpass';
+    bp.frequency.value = baseHz * 2.2;
+    bp.Q.value = 2.4;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vel * 0.65, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+    rim.connect(bp);
+    bp.connect(g);
+    g.connect(this.drumIn);
+    rim.start(t);
+    rim.stop(t + 0.065);
+  }
+
+  // Línea de bajo 808 / Synth analógico sincronizada al Beat Maker
+  playBassNote(midi, dur = 0.25, vel = 0.55, when = null, kit = 'boombap') {
+    if (!this.ctx || !this.bassIn || !midi) return;
+    const t = Math.max(this.ctx.currentTime, when ?? this.ctx.currentTime);
+    const freq = midiToFreq(midi);
+
+    // Monofónico limpio: corta suavemente la nota anterior para evitar bola de graves
+    if (this.activeBassGain) {
+      try {
+        this.activeBassGain.gain.cancelScheduledValues(t);
+        this.activeBassGain.gain.setValueAtTime(Math.max(0.0001, this.activeBassGain.gain.value), t);
+        this.activeBassGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
+      } catch {}
+      this.activeBassGain = null;
+    }
+
+    const out = this.ctx.createGain();
+    const effDur = Math.max(0.09, Math.min(dur, kit === 'trap' || kit === 'dnb' ? 0.68 : 0.42));
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.linearRampToValueAtTime(vel, t + 0.007);
+    out.gain.exponentialRampToValueAtTime(Math.max(0.0001, vel * 0.62), t + effDur * 0.55);
+    out.gain.exponentialRampToValueAtTime(0.0001, t + effDur);
+    out.connect(this.bassIn);
+    this.activeBassGain = out;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    const fPeak = kit === 'house' ? 920 : kit === 'dnb' ? 620 : kit === 'rock' ? 760 : kit === 'trap' ? 320 : 480;
+    const fRest = kit === 'trap' ? 140 : 210;
+    filter.Q.value = kit === 'house' ? 4.2 : kit === 'dnb' ? 2.2 : 1.1;
+    filter.frequency.setValueAtTime(fPeak, t);
+    filter.frequency.exponentialRampToValueAtTime(fRest, t + Math.min(0.22, effDur * 0.7));
+    filter.connect(out);
+
+    // Oscilador sub limpio
+    const sub = this.ctx.createOscillator();
+    sub.type = kit === 'trap' ? 'sine' : 'triangle';
+    if (kit === 'trap') {
+      sub.frequency.setValueAtTime(freq * 1.12, t);
+      sub.frequency.exponentialRampToValueAtTime(freq, t + 0.032);
+    } else {
+      sub.frequency.setValueAtTime(freq, t);
+    }
+    sub.connect(filter);
+    sub.start(t);
+    sub.stop(t + effDur + 0.03);
+
+    // Segunda capa armónica (Reese en DnB, saw analógica en House/Rock/Funk)
+    if (kit !== 'trap') {
+      const top = this.ctx.createOscillator();
+      const topG = this.ctx.createGain();
+      top.type = kit === 'house' || kit === 'dnb' || kit === 'rock' ? 'sawtooth' : 'triangle';
+      top.frequency.setValueAtTime(kit === 'dnb' ? freq * 1.006 : freq, t);
+      topG.gain.value = kit === 'house' ? 0.42 : kit === 'dnb' ? 0.36 : 0.24;
+      top.connect(topG);
+      topG.connect(filter);
+      top.start(t);
+      top.stop(t + effDur + 0.03);
+    }
+  }
+
+  playCrash(vel = 0.28, when = null) {
+    if (!this.ctx || !this.drumIn || !this.noiseBuffer) return;
+    const t = Math.max(this.ctx.currentTime, when ?? this.ctx.currentTime);
     const noise = this.ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
     const bp = this.ctx.createBiquadFilter();
     bp.type = 'highpass';
     bp.frequency.value = 4600;
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(vel, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vel, t + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
     noise.connect(bp);
     bp.connect(g);
@@ -914,7 +1156,9 @@ class AudioRigEngine {
     try {
       if (this.trackPlaying) this.pauseTrack();
       if (this.sysActive) this.stopSystemAudio();
-      this.ensure();
+      if (!this.ensure() || !this.ctx) {
+        return { ok: false, error: 'Tu navegador no soporta Web Audio API' };
+      }
 
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
@@ -970,7 +1214,9 @@ class AudioRigEngine {
     try {
       if (this.trackPlaying) this.pauseTrack();
       if (this.micActive) this.stopMic();
-      this.ensure();
+      if (!this.ensure() || !this.ctx) {
+        return { ok: false, error: 'Tu navegador no soporta Web Audio API' };
+      }
 
       let stream;
       try {
@@ -1060,7 +1306,7 @@ class AudioRigEngine {
     if (!file) return false;
     if (this.micActive) this.stopMic();
     if (this.sysActive) this.stopSystemAudio();
-    this.ensure();
+    if (!this.ensure() || !this.ctx) return false;
 
     if (!this.trackEl) {
       const el = new Audio();
@@ -1088,19 +1334,28 @@ class AudioRigEngine {
       this.trackGain.connect(this.ctx.destination);
     }
 
-    if (this.trackUrl) URL.revokeObjectURL(this.trackUrl);
-    this.trackUrl = URL.createObjectURL(file);
-    this.trackEl.src = this.trackUrl;
+    const nextUrl = URL.createObjectURL(file);
+    const prevUrl = this.trackUrl;
+    const prevName = this.trackName;
+    this.trackUrl = nextUrl;
+    this.trackEl.src = nextUrl;
     this.trackName = file.name.replace(/\.[^/.]+$/, '');
     this.enabled = true;
 
     try {
       if (this.ctx.state === 'suspended') await this.ctx.resume();
       await this.trackEl.play();
+      if (prevUrl) URL.revokeObjectURL(prevUrl);
       this.trackPlaying = true;
       this.emit();
       return true;
     } catch {
+      URL.revokeObjectURL(nextUrl);
+      this.trackUrl = prevUrl || null;
+      this.trackName = prevName || '';
+      if (prevUrl) this.trackEl.src = prevUrl;
+      else this.trackEl.removeAttribute('src');
+      this.trackPlaying = false;
       this.emit();
       return false;
     }
@@ -1114,13 +1369,17 @@ class AudioRigEngine {
 
   async toggleTrack() {
     if (!this.trackEl || !this.trackUrl) return false;
-    this.ensure();
+    if (!this.ensure() || !this.ctx) return false;
     if (this.trackEl.paused) {
       if (this.micActive) this.stopMic();
       if (this.sysActive) this.stopSystemAudio();
-      if (this.ctx.state === 'suspended') await this.ctx.resume();
-      await this.trackEl.play();
-      this.trackPlaying = true;
+      try {
+        if (this.ctx.state === 'suspended') await this.ctx.resume();
+        await this.trackEl.play();
+        this.trackPlaying = true;
+      } catch {
+        this.trackPlaying = false;
+      }
     } else {
       this.trackEl.pause();
       this.trackPlaying = false;

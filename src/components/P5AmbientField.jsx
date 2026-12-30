@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { prefersReducedMotion } from '../lib/motion';
+import { loadP5 } from '../lib/p5Loader';
 
 function hexToRgb(hex) {
   const clean = (hex || '#c8ff2e').replace('#', '');
@@ -28,9 +29,17 @@ export default function P5AmbientField({ accentHex = '#c8ff2e' }) {
     let ro = null;
     let visIo = null;
     let loadIo = null;
+    let visible = false;
     const pointer = { x: -9999, y: -9999 };
 
+    const syncLoop = () => {
+      if (!instance) return;
+      if (visible && !reduced && !document.hidden) instance.loop();
+      else instance.noLoop();
+    };
+
     const onPointerMove = (e) => {
+      if (!visible || e.pointerType === 'touch') return;
       const r = mount.getBoundingClientRect();
       pointer.x = e.clientX - r.left;
       pointer.y = e.clientY - r.top;
@@ -42,6 +51,7 @@ export default function P5AmbientField({ accentHex = '#c8ff2e' }) {
 
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     document.addEventListener('pointerleave', onPointerLeave);
+    document.addEventListener('visibilitychange', syncLoop);
 
     const boot = () => {
       if (started || cancelled) return;
@@ -49,10 +59,10 @@ export default function P5AmbientField({ accentHex = '#c8ff2e' }) {
       loadIo?.disconnect();
       loadIo = null;
 
-      import('p5').then((mod) => {
-      if (cancelled || !mountRef.current) return;
-      const P5 = mod.default || mod;
-      mount.innerHTML = '';
+      loadP5()
+        .then((P5) => {
+          if (cancelled || !mountRef.current) return;
+          mount.innerHTML = '';
 
       const sketch = (p) => {
         const drawGrid = (t) => {
@@ -108,9 +118,8 @@ export default function P5AmbientField({ accentHex = '#c8ff2e' }) {
 
       visIo = new IntersectionObserver(
         ([entry]) => {
-          if (!instance) return;
-          if (entry.isIntersecting && !reduced) instance.loop();
-          else instance.noLoop();
+          visible = Boolean(entry?.isIntersecting);
+          syncLoop();
         },
         { threshold: 0.02 }
       );
@@ -126,6 +135,9 @@ export default function P5AmbientField({ accentHex = '#c8ff2e' }) {
         });
         ro.observe(mount);
       }
+      })
+      .catch(() => {
+        started = false;
       });
     };
 
@@ -146,6 +158,7 @@ export default function P5AmbientField({ accentHex = '#c8ff2e' }) {
       cancelled = true;
       window.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('pointerleave', onPointerLeave);
+      document.removeEventListener('visibilitychange', syncLoop);
       ro?.disconnect();
       visIo?.disconnect();
       loadIo?.disconnect();

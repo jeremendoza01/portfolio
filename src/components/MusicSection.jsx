@@ -1,8 +1,11 @@
+import SectionSignature from './anime/SectionSignature';
 import { useEffect, useRef, useState } from 'react';
 import { refreshScrollEffects } from '../lib/motion';
 import { ALBUMS, ARTIST, SINGLES } from '../data/music';
 import P5SoundCanvas from './P5SoundCanvas';
 import InteractiveSectionBg from './InteractiveSectionBg';
+import LottieFigure from './lottie/LottieFigure';
+import signalEq from '../assets/lottie/signal-eq.json';
 
 export default function MusicSection({ accentHex, onOpenAudioLab, onToast }) {
   const [tab, setTab] = useState('albums'); // 'albums' | 'singles'
@@ -41,6 +44,7 @@ export default function MusicSection({ accentHex, onOpenAudioLab, onToast }) {
         data-aos="fade-up"
         className="relative z-[1] mb-[clamp(40px,6.5vh,68px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
       >
+        <SectionSignature />
         <span
           className="grid h-11 w-11 flex-none place-items-center self-center rounded-full border font-mono text-[13px]"
           style={{ borderColor: 'var(--acc)', color: 'var(--acc)' }}
@@ -66,6 +70,15 @@ export default function MusicSection({ accentHex, onOpenAudioLab, onToast }) {
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#1ed760]/30 bg-[#1ed760]/10 px-3 py-1 font-mono text-[11px] font-semibold text-[#1ed760]">
               <i className="bx bxl-spotify text-sm" />
               <span>ARTISTA EN SPOTIFY · {ARTIST.name}</span>
+              <LottieFigure
+                animationData={signalEq}
+                segments={[24, 84]}
+                loop
+                speed={playerLoaded ? 1.3 : 0.85}
+                staticFrame={42}
+                inheritColor
+                className="h-[15px] w-[15px]"
+              />
             </div>
             <h3 className="font-display text-[clamp(26px,3.2vw,44px)] font-extrabold leading-[1.04] tracking-[-0.03em] text-[#ecebe6]">
               Además de código, produzco música propia.
@@ -104,7 +117,14 @@ export default function MusicSection({ accentHex, onOpenAudioLab, onToast }) {
               data-cursor="audio lab"
               className="btn-sweep btn-sweep-ghost inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs font-semibold sm:px-5 sm:py-2.5 sm:text-sm"
             >
-              <i className="bx bx-equalizer text-sm sm:text-base" style={{ color: 'var(--acc)' }} />
+              <LottieFigure
+                animationData={signalEq}
+                segments={[24, 84]}
+                loop
+                playOnHover
+                staticFrame={40}
+                className="h-[18px] w-[18px]"
+              />
               <span>Abrir Audio Lab 3D</span>
             </button>
           </div>
@@ -246,12 +266,17 @@ export default function MusicSection({ accentHex, onOpenAudioLab, onToast }) {
                 </div>
                 {active && (
                   <span
-                    className="absolute bottom-2 right-2 flex items-end gap-[2px] rounded-md bg-black/75 px-1.5 py-1 backdrop-blur"
+                    className="absolute bottom-2 right-2 grid place-items-center rounded-md bg-black/75 p-1 backdrop-blur"
                     aria-hidden="true"
                   >
-                    <i className="eq-bar h-3 w-[2.5px] rounded-full" style={{ background: 'var(--acc)', animationDelay: '0s' }} />
-                    <i className="eq-bar h-3 w-[2.5px] rounded-full" style={{ background: 'var(--acc)', animationDelay: '0.2s' }} />
-                    <i className="eq-bar h-3 w-[2.5px] rounded-full" style={{ background: 'var(--acc)', animationDelay: '0.4s' }} />
+                    <LottieFigure
+                      animationData={signalEq}
+                      segments={[24, 84]}
+                      loop
+                      speed={playerLoaded ? 1.35 : 0.85}
+                      staticFrame={44}
+                      className="h-[16px] w-[16px]"
+                    />
                   </span>
                 )}
               </div>
@@ -275,3 +300,4 @@ export default function MusicSection({ accentHex, onOpenAudioLab, onToast }) {
     </section>
   );
 }
+

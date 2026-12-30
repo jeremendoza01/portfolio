@@ -84,11 +84,20 @@ export default function TerminalModal({
   const hIdxRef = useRef(0);
   const bodyRef = useRef(null);
   const inputRef = useRef(null);
+  const prevFocusRef = useRef(null);
 
   useEffect(() => {
-    if (open) {
-      setTimeout(() => inputRef.current?.focus(), 30);
-    }
+    if (!open) return undefined;
+    prevFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusTimer = setTimeout(() => inputRef.current?.focus(), 30);
+
+    return () => {
+      clearTimeout(focusTimer);
+      document.body.style.overflow = prevOverflow;
+      prevFocusRef.current?.focus?.();
+    };
   }, [open]);
 
   useEffect(() => {
@@ -166,16 +175,16 @@ wa ${link('https://wa.me/542664001759', '+54 266 400-1759')}`,
       return 'descargando CV-Jeremias-Mendoza.pdf… ✓';
     },
     github: () => {
-      window.open('https://github.com/jeremendoza01', '_blank');
+      window.open('https://github.com/jeremendoza01', '_blank', 'noopener,noreferrer');
       return 'abriendo github.com/jeremendoza01…';
     },
     linkedin: () => {
-      window.open('https://linkedin.com/in/jeremendoza01/', '_blank');
+      window.open('https://linkedin.com/in/jeremendoza01/', '_blank', 'noopener,noreferrer');
       return 'abriendo linkedin…';
     },
     ir: (a) => {
       const id = SECTION_MAP[(a[0] || '').toLowerCase()];
-      if (!id) return `<span class="text-[#ff6b6b]">uso: ir &lt;inicio|sobre|proyectos|stack|academia|contacto&gt;</span>`;
+      if (!id) return `<span class="text-[#ff6b6b]">uso: ir &lt;inicio|sobre|proyectos|musica|stack|academia|contacto&gt;</span>`;
       onClose();
       onNavigatePortfolio?.(id);
       return '';
@@ -278,6 +287,20 @@ wa ${link('https://wa.me/542664001759', '+54 266 400-1759')}`,
         <div ref={bodyRef} data-lenis-prevent className="flex-1 overflow-y-auto whitespace-pre-wrap break-words px-3.5 pb-2 pt-3 font-mono text-[12.5px] leading-relaxed sm:px-5 sm:pt-4 sm:text-[13.5px]">
           {lines.map((l, idx) => (
             <div key={idx} className={l.cls} dangerouslySetInnerHTML={{ __html: l.html }} />
+          ))}
+        </div>
+
+        {/* Atajos táctiles compactos solo en pantallas pequeñas */}
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-white/10 px-3.5 py-2 font-mono text-[11px] sm:hidden">
+          {['help', 'sobre', 'proyectos', 'academia', 'skills', 'contacto', 'cv'].map((cmd) => (
+            <button
+              key={cmd}
+              type="button"
+              onClick={() => run(cmd)}
+              className="shrink-0 rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[#c4c4cb] active:border-[var(--acc)] active:text-[var(--acc)]"
+            >
+              {cmd}
+            </button>
           ))}
         </div>
 

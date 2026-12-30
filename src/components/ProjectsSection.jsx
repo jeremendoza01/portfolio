@@ -1,3 +1,6 @@
+import TopoLive from './anime/TopoLive';
+import MicroSchema from './anime/MicroSchema';
+import SectionSignature from './anime/SectionSignature';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { gsap, prefersReducedMotion, refreshScrollEffects } from '../lib/motion';
 import { GH_REPOS_URL, LANG_COLORS } from '../data/portfolioData';
@@ -58,48 +61,6 @@ function TiltCard({ className = '', delay = 0, children }) {
   );
 }
 
-function TopoSvg() {
-  const paths = useMemo(() => {
-    const ring = (cx, cy, r0, k, amp) => {
-      let d = '';
-      for (let a = 0; a <= Math.PI * 2 + 0.01; a += 0.14) {
-        const r =
-          r0 +
-          Math.sin(a * 3 + k * 0.6) * amp +
-          Math.sin(a * 5 - k * 0.9) * amp * 0.6 +
-          Math.cos(a * 2 + k) * amp * 0.4;
-        d += `${d ? 'L' : 'M'}${(cx + Math.cos(a) * r).toFixed(1)},${(cy + Math.sin(a) * r * 0.8).toFixed(1)}`;
-      }
-      return `${d}Z`;
-    };
-    const g1 = Array.from({ length: 13 }, (_, idx) => ring(170, 95, (idx + 1) * 11, idx + 1, 2 + (idx + 1) * 0.55));
-    const g2 = Array.from({ length: 6 }, (_, idx) => ring(40, 185, (idx + 1) * 12, idx + 4, 2 + (idx + 1) * 0.5));
-    return { g1, g2 };
-  }, []);
-
-  return (
-    <svg viewBox="0 0 300 200" preserveAspectRatio="xMidYMid slice" className="block h-full w-full" aria-hidden="true">
-      <g className="topo-g">
-        {paths.g1.map((d, i) => (
-          <path
-            key={i}
-            d={d}
-            fill="none"
-            stroke={i % 3 === 2 ? 'rgba(255,255,255,.25)' : 'rgba(var(--acc-rgb),.5)'}
-            strokeWidth="1"
-          />
-        ))}
-      </g>
-      <g>
-        {paths.g2.map((d, i) => (
-          <path key={i} d={d} fill="none" stroke="rgba(var(--acc-rgb),.4)" strokeWidth="1" />
-        ))}
-      </g>
-      <circle cx="170" cy="95" r="3" fill="var(--acc)" />
-    </svg>
-  );
-}
-
 function ProjectLink({ href, icon = 'bxl-github', label, cursor = 'código', primary = false }) {
   return (
     <a
@@ -125,8 +86,16 @@ export default function ProjectsSection({ repos, accentHex, onToast }) {
   const [dogUrl, setDogUrl] = useState('');
   const [dogLoaded, setDogLoaded] = useState(false);
   const [dogBusy, setDogBusy] = useState(false);
+  const dogAbortRef = useRef(null);
 
   const LIMIT = 10;
+
+  useEffect(
+    () => () => {
+      dogAbortRef.current?.abort();
+    },
+    []
+  );
 
   const langCounts = useMemo(() => {
     const counts = {};
@@ -144,15 +113,30 @@ export default function ProjectsSection({ repos, accentHex, onToast }) {
   const shown = expanded ? filtered : filtered.slice(0, LIMIT);
 
   const fetchDog = async () => {
+    if (dogBusy) return;
+    dogAbortRef.current?.abort();
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    dogAbortRef.current = ac;
+    const timeoutId = setTimeout(() => ac?.abort(), 8000);
     setDogBusy(true);
     try {
-      const res = await fetch('https://dog.ceo/api/breeds/image/random');
+      const res = await fetch('https://dog.ceo/api/breeds/image/random', { signal: ac?.signal });
+      if (!res.ok) throw new Error(String(res.status));
       const data = await res.json();
+      if (!data?.message || typeof data.message !== 'string') throw new Error('invalid payload');
+      if (data.message === dogUrl) {
+        setDogBusy(false);
+        return;
+      }
       setDogLoaded(false);
       setDogUrl(data.message);
-    } catch {
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        onToast?.('sin conexión con la API de perritos 🐶');
+      }
       setDogBusy(false);
-      onToast?.('sin conexión con la API de perritos 🐶');
+    } finally {
+      clearTimeout(timeoutId);
     }
   };
 
@@ -179,6 +163,7 @@ export default function ProjectsSection({ repos, accentHex, onToast }) {
         data-aos="fade-up"
         className="relative z-[1] mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
       >
+        <SectionSignature />
         <span className="grid h-11 w-11 flex-none place-items-center self-center rounded-full border font-mono text-[13px]" style={{ borderColor: 'var(--acc)', color: 'var(--acc)' }}>
           03
         </span>
@@ -202,7 +187,8 @@ export default function ProjectsSection({ repos, accentHex, onToast }) {
       <div className="relative z-[1] grid grid-cols-1 gap-[18px] md:grid-cols-2 lg:grid-cols-3">
         {/* P-01 To-Do List v5 (Task Tracker) */}
         <TiltCard className="md:col-span-2">
-          <div className="pvis-grid grid min-h-[210px] grid-cols-1 items-center gap-4 overflow-hidden border-b border-white/10 p-4 sm:h-[230px] sm:grid-cols-[1.15fr_1fr] sm:p-6">
+          <div className="pvis-grid relative grid min-h-[210px] grid-cols-1 items-center gap-4 overflow-hidden border-b border-white/10 p-4 sm:h-[230px] sm:grid-cols-[1.15fr_1fr] sm:p-6">
+            <MicroSchema variant="hierarchy" className="absolute right-4 top-3 hidden h-[34px] w-[74px] opacity-80 sm:block" />
             <ul className="grid gap-2.5 font-mono text-[12.5px]">
               {[
                 'Proyectos → Épicas → Historias → Tareas',
@@ -372,7 +358,7 @@ export default function ProjectsSection({ repos, accentHex, onToast }) {
         {/* P-03 Simbiosis Geo */}
         <TiltCard delay={40}>
           <div className="pvis-grid relative h-[195px] overflow-hidden border-b border-white/10 sm:h-[230px]">
-            <TopoSvg />
+            <TopoLive />
             <span className="absolute bottom-3 left-3.5 rounded-md bg-[#0a0a0c]/80 px-2 py-0.5 font-mono text-[10.5px] text-[#8d8d97]">
               33°40′S · 65°27′O
             </span>
@@ -424,7 +410,8 @@ export default function ProjectsSection({ repos, accentHex, onToast }) {
 
         {/* P-04 TP3: Ordenamiento y Estructuras sobre 100 Millones de Datos */}
         <TiltCard className="md:col-span-2" delay={100}>
-          <div className="pvis-grid grid min-h-[210px] grid-cols-1 items-center gap-4 overflow-hidden border-b border-white/10 p-4 sm:h-[230px] sm:grid-cols-[1.15fr_1fr] sm:p-6">
+          <div className="pvis-grid relative grid min-h-[210px] grid-cols-1 items-center gap-4 overflow-hidden border-b border-white/10 p-4 sm:h-[230px] sm:grid-cols-[1.15fr_1fr] sm:p-6">
+            <MicroSchema variant="avl" className="absolute right-4 top-3 hidden h-[34px] w-[74px] opacity-80 sm:block" />
             <div className="grid gap-2.5 font-mono text-[12px]">
               {[
                 { name: 'Counting Sort · 100M', comp: 'O(n + k)', w: '92%', acc: true },
@@ -622,8 +609,9 @@ export default function ProjectsSection({ repos, accentHex, onToast }) {
             <button
               type="button"
               onClick={fetchDog}
+              disabled={dogBusy}
               data-cursor="fetch()"
-              className="absolute bottom-3.5 right-3.5 z-[2] inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-xs font-bold text-black transition-transform hover:scale-105"
+              className="absolute bottom-3.5 right-3.5 z-[2] inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-mono text-xs font-bold text-black transition-transform hover:scale-105 disabled:opacity-75"
               style={{ background: 'var(--acc)' }}
             >
               <i className={`bx bxs-dog ${dogBusy ? 'animate-spin' : ''}`} />
@@ -848,3 +836,5 @@ export default function ProjectsSection({ repos, accentHex, onToast }) {
     </section>
   );
 }
+
+

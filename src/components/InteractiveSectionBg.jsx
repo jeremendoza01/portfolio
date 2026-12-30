@@ -10,6 +10,29 @@ function hexToRgb(hex) {
   return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
 }
 
+// Lavado atmosférico volumétrico sutil compartido por las secciones (da profundidad viva sin tapar el texto)
+function drawAmbientWash(ctx, w, h, t, [ar, ag, ab], [sr, sg, sb], seed = 0, boost = 1) {
+  const x1 = w * (0.24 + Math.sin(t * 0.17 + seed) * 0.11);
+  const y1 = h * (0.3 + Math.cos(t * 0.14 + seed * 1.4) * 0.12);
+  const r1 = Math.max(w, h) * 0.48;
+  const g1 = ctx.createRadialGradient(x1, y1, 0, x1, y1, r1);
+  g1.addColorStop(0, `rgba(${ar},${ag},${ab},${Math.min(0.16, 0.075 * boost).toFixed(3)})`);
+  g1.addColorStop(0.55, `rgba(${ar},${ag},${ab},${Math.min(0.06, 0.024 * boost).toFixed(3)})`);
+  g1.addColorStop(1, `rgba(${ar},${ag},${ab},0)`);
+  ctx.fillStyle = g1;
+  ctx.fillRect(0, 0, w, h);
+
+  const x2 = w * (0.76 + Math.cos(t * 0.15 + seed * 2.1) * 0.11);
+  const y2 = h * (0.72 + Math.sin(t * 0.19 + seed) * 0.11);
+  const r2 = Math.max(w, h) * 0.44;
+  const g2 = ctx.createRadialGradient(x2, y2, 0, x2, y2, r2);
+  g2.addColorStop(0, `rgba(${sr},${sg},${sb},${Math.min(0.15, 0.07 * boost).toFixed(3)})`);
+  g2.addColorStop(0.55, `rgba(${sr},${sg},${sb},${Math.min(0.05, 0.022 * boost).toFixed(3)})`);
+  g2.addColorStop(1, `rgba(${sr},${sg},${sb},0)`);
+  ctx.fillStyle = g2;
+  ctx.fillRect(0, 0, w, h);
+}
+
 // Bus global compartido para cursor y clicks (1 solo listener en window para todas las secciones)
 const sharedPointer = {
   clientX: -9999,
@@ -60,10 +83,11 @@ function attachGlobalPointer(onClick) {
 }
 
 // ============================================================================
-// Escena 1: CONSTELLATION (Sobre mí — red de nodos conectados y pulso radial)
+// Escena 1: CONSTELLATION (Sobre mí — red de nodos, paquetes de señal y aurora)
 // ============================================================================
 function createConstellationRenderer() {
   let nodes = [];
+  let signals = [];
   let W = 0;
   let H = 0;
 
@@ -79,11 +103,13 @@ function createConstellationRenderer() {
       r: 1.6 + Math.random() * 1.7,
       phase: Math.random() * Math.PI * 2,
     }));
+    signals = [];
   };
 
   const draw = (ctx, w, h, t, ptr, ripples, [ar, ag, ab]) => {
     if (Math.abs(w - W) > 40 || Math.abs(h - H) > 40 || !nodes.length) init(w, h);
     ctx.clearRect(0, 0, w, h);
+    drawAmbientWash(ctx, w, h, t, [ar, ag, ab], [42, 198, 194], 0.6);
 
     const linkDist = w < 640 ? 130 : 175;
     const linkDist2 = linkDist * linkDist;
@@ -166,7 +192,39 @@ function createConstellationRenderer() {
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
+
+        // Sembrar paquetes luminosos autónomos que viajan por las aristas activas
+        if (signals.length < 7 && prox > 0.25 && Math.random() < 0.0025) {
+          signals.push({ a: i, b: j, p: 0, speed: 0.011 + Math.random() * 0.014 });
+        }
       }
+    }
+
+    // Pulsos luminosos recorriendo conexiones de la constelación
+    for (let s = signals.length - 1; s >= 0; s--) {
+      const sig = signals[s];
+      sig.p += sig.speed;
+      const na = nodes[sig.a];
+      const nb = nodes[sig.b];
+      if (!na || !nb || sig.p >= 1) {
+        signals.splice(s, 1);
+        continue;
+      }
+      const sx = na.x + (nb.x - na.x) * sig.p;
+      const sy = na.y + (nb.y - na.y) * sig.p;
+      const fade = Math.sin(sig.p * Math.PI);
+      const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, 11);
+      halo.addColorStop(0, `rgba(${ar},${ag},${ab},${(0.82 * fade).toFixed(3)})`);
+      halo.addColorStop(1, `rgba(${ar},${ag},${ab},0)`);
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 11, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `rgba(255,255,255,${(0.85 * fade).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.7, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // Conexiones directas al cursor + nodos
@@ -204,6 +262,7 @@ function createConstellationRenderer() {
     // Ondas expansivas al click
     for (let r = 0; r < ripples.length; r++) {
       const rp = ripples[r];
+      if (rp.radius <= 0) continue;
       ctx.strokeStyle = `rgba(${ar},${ag},${ab},${((1 - rp.progress) * 0.55).toFixed(3)})`;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
@@ -273,10 +332,19 @@ function createBlueprintRenderer() {
   const draw = (ctx, w, h, t, ptr, ripples, [ar, ag, ab]) => {
     if (Math.abs(w - W) > 40 || Math.abs(h - H) > 40 || !traces.length) init(w, h);
     ctx.clearRect(0, 0, w, h);
+    drawAmbientWash(ctx, w, h, t, [56, 189, 248], [ar, ag, ab], 2.1);
 
     const cols = Math.ceil(w / step) + 1;
     const rows = Math.ceil(h / step) + 1;
     const radius = 280;
+    // Haz de escaneo técnico suave que recorre el plano CAD periódicamente
+    const scanX = ((t * 58) % (w + 320)) - 160;
+    const scanGrad = ctx.createLinearGradient(scanX - 110, 0, scanX + 20, 0);
+    scanGrad.addColorStop(0, `rgba(${ar},${ag},${ab},0)`);
+    scanGrad.addColorStop(0.85, `rgba(${ar},${ag},${ab},0.045)`);
+    scanGrad.addColorStop(1, `rgba(${ar},${ag},${ab},0)`);
+    ctx.fillStyle = scanGrad;
+    ctx.fillRect(Math.max(0, scanX - 110), 0, 130, h);
 
     // Resplandor radial bajo el cursor
     if (ptr.inside) {
@@ -313,6 +381,10 @@ function createBlueprintRenderer() {
         if (ptr.inside) {
           const d = Math.hypot(x - ptr.x, y - ptr.y);
           if (d < radius) boost = 1 - d / radius;
+        }
+        const scanDist = Math.abs(x - scanX);
+        if (scanDist < 90) {
+          boost = Math.max(boost, (1 - scanDist / 90) * 0.42);
         }
         const wave = Math.sin(ix * 0.45 + iy * 0.35 - t * 0.7) * 0.5 + 0.5;
         const size = 3.2 + boost * 5.2;
@@ -383,24 +455,44 @@ function createBlueprintRenderer() {
 }
 
 // ============================================================================
-// Escena 3: SOUNDWAVES (Música · JAM JDK — cintas armónicas reactivas al cursor y audio)
+// Escena 3: SOUNDWAVES (Música · JAM JDK — cintas aurora armónicas y motas reactivas)
 // ============================================================================
 function createSoundwavesRenderer() {
   const bands = [
-    { yRatio: 0.14, amp: 20, freq: 0.0052, speed: 0.52, accent: false },
-    { yRatio: 0.26, amp: 26, freq: 0.0046, speed: -0.44, accent: true },
-    { yRatio: 0.39, amp: 30, freq: 0.006, speed: 0.65, accent: true },
-    { yRatio: 0.52, amp: 34, freq: 0.0044, speed: -0.54, accent: true },
-    { yRatio: 0.65, amp: 28, freq: 0.0058, speed: 0.58, accent: false },
-    { yRatio: 0.78, amp: 24, freq: 0.0048, speed: -0.48, accent: true },
-    { yRatio: 0.9, amp: 18, freq: 0.0062, speed: 0.5, accent: false },
+    { yRatio: 0.14, amp: 20, freq: 0.0052, speed: 0.52, accent: false, ribbon: false },
+    { yRatio: 0.26, amp: 26, freq: 0.0046, speed: -0.44, accent: true, ribbon: true },
+    { yRatio: 0.39, amp: 30, freq: 0.006, speed: 0.65, accent: true, ribbon: false },
+    { yRatio: 0.52, amp: 34, freq: 0.0044, speed: -0.54, accent: true, ribbon: true },
+    { yRatio: 0.65, amp: 28, freq: 0.0058, speed: 0.58, accent: false, ribbon: false },
+    { yRatio: 0.78, amp: 24, freq: 0.0048, speed: -0.48, accent: true, ribbon: true },
+    { yRatio: 0.9, amp: 18, freq: 0.0062, speed: 0.5, accent: false, ribbon: false },
   ];
+  let sparks = [];
+  let W = 0;
+  let H = 0;
+
+  const init = (w, h) => {
+    W = w;
+    H = h;
+    const count = w < 640 ? 12 : 20;
+    sparks = Array.from({ length: count }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      vy: 0.22 + Math.random() * 0.45,
+      r: 1.2 + Math.random() * 1.9,
+      phase: Math.random() * Math.PI * 2,
+      green: Math.random() < 0.38,
+    }));
+  };
 
   const draw = (ctx, w, h, t, ptr, ripples, [ar, ag, ab]) => {
+    if (Math.abs(w - W) > 40 || Math.abs(h - H) > 40 || !sparks.length) init(w, h);
     ctx.clearRect(0, 0, w, h);
     const tel = audioRig.getTelemetry();
     const audioBoost = 1 + tel.bass * 2.1 + tel.rms * 1.1;
     const stepX = w < 640 ? 14 : 10;
+
+    drawAmbientWash(ctx, w, h, t, [30, 215, 96], [ar, ag, ab], 3.4, 1 + tel.rms * 1.2);
 
     if (ptr.inside) {
       const glow = ctx.createRadialGradient(ptr.x, ptr.y, 0, ptr.x, ptr.y, 290);
@@ -448,11 +540,44 @@ function createSoundwavesRenderer() {
           : `rgba(236,235,230,${Math.min(0.45, alpha).toFixed(3)})`;
       ctx.lineWidth = band.accent ? 1.8 + yProx * 1.3 : 1.25 + yProx * 0.8;
       ctx.stroke();
+
+      // Velo aurora translúcido debajo de las ondas principales
+      if (band.ribbon) {
+        ctx.lineTo(w + stepX, baseY + 95);
+        ctx.lineTo(0, baseY + 95);
+        ctx.closePath();
+        const rib = ctx.createLinearGradient(0, baseY - 26, 0, baseY + 95);
+        rib.addColorStop(0, `rgba(${ar},${ag},${ab},${(0.055 + yProx * 0.06 + tel.rms * 0.09).toFixed(3)})`);
+        rib.addColorStop(1, `rgba(${ar},${ag},${ab},0)`);
+        ctx.fillStyle = rib;
+        ctx.fill();
+      }
+    }
+
+    // Motas musicales flotando suavemente hacia arriba
+    const liftSpeed = 1 + tel.bass * 2.2;
+    for (let i = 0; i < sparks.length; i++) {
+      const sp = sparks[i];
+      sp.y -= sp.vy * liftSpeed;
+      sp.x += Math.sin(t * 0.9 + sp.phase) * 0.25;
+      if (sp.y < -12) {
+        sp.y = h + 12;
+        sp.x = Math.random() * w;
+      }
+      const tw = 0.45 + 0.55 * Math.sin(t * 2.0 + sp.phase);
+      const rad = sp.r * (1 + tel.treble * 0.7);
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, rad, 0, Math.PI * 2);
+      ctx.fillStyle = sp.green
+        ? `rgba(30,215,96,${(0.24 + tw * 0.34).toFixed(3)})`
+        : `rgba(${ar},${ag},${ab},${(0.22 + tw * 0.36).toFixed(3)})`;
+      ctx.fill();
     }
 
     // Anillos de resonancia (como surcos de vinilo al click)
     for (let r = 0; r < ripples.length; r++) {
       const rp = ripples[r];
+      if (rp.radius <= 0) continue;
       ctx.strokeStyle = `rgba(${ar},${ag},${ab},${((1 - rp.progress) * 0.56).toFixed(3)})`;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
@@ -461,7 +586,7 @@ function createSoundwavesRenderer() {
     }
   };
 
-  return { init: () => {}, draw };
+  return { init, draw };
 }
 
 // ============================================================================
@@ -487,12 +612,19 @@ function createMatrixRenderer() {
   const draw = (ctx, w, h, t, ptr, ripples, [ar, ag, ab]) => {
     if (Math.abs(w - W) > 40 || Math.abs(h - H) > 40 || !energy.length) init(w, h);
     ctx.clearRect(0, 0, w, h);
+    drawAmbientWash(ctx, w, h, t, [179, 140, 255], [ar, ag, ab], 4.8);
 
     const tel = audioRig.getTelemetry();
     const pad = 6;
     const size = cell - pad;
     const ptrCol = ptr.inside ? Math.floor(ptr.x / cell) : -99;
     const ptrRow = ptr.inside ? Math.floor(ptr.y / cell) : -99;
+
+    // Pulso ambiental autónomo tipo hardware synth en reposo (da vida al panel incluso sin tocar)
+    if (energy.length && Math.random() < 0.08) {
+      const ri = Math.floor(Math.random() * energy.length);
+      energy[ri] = Math.max(energy[ri], 0.24 + Math.random() * 0.22);
+    }
 
     // Estela reactiva al tocar las teclas del Rig JM-24
     if (tel.rms > 0.015) {
@@ -565,6 +697,7 @@ function createMatrixRenderer() {
 function createTopographyRenderer() {
   const draw = (ctx, w, h, t, ptr, ripples, [ar, ag, ab]) => {
     ctx.clearRect(0, 0, w, h);
+    drawAmbientWash(ctx, w, h, t, [59, 130, 246], [ar, ag, ab], 6.2);
 
     if (ptr.inside) {
       const aura = ctx.createRadialGradient(ptr.x, ptr.y, 0, ptr.x, ptr.y, 270);
@@ -585,6 +718,8 @@ function createTopographyRenderer() {
       const baseY = padY + spanY * frac;
       const distY = ptr.inside ? Math.abs(ptr.y - baseY) : 999;
       const lineFocus = Math.max(0, 1 - distY / 260);
+      const beaconX = l % 3 === 0 ? ((t * (42 + l * 4) + l * 137) % (w + 120)) - 60 : -999;
+      let beaconY = baseY;
 
       ctx.beginPath();
       for (let x = 0; x <= w + stepX; x += stepX) {
@@ -611,6 +746,8 @@ function createTopographyRenderer() {
           y -= 24 * ring;
         }
 
+        if (beaconX > -40 && Math.abs(x - beaconX) <= stepX) beaconY = y;
+
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
@@ -626,6 +763,22 @@ function createTopographyRenderer() {
         ctx.lineWidth = 1;
       }
       ctx.stroke();
+
+      // Destello trazador recorriendo las curvas de nivel principales
+      if (beaconX >= 0 && beaconX <= w) {
+        const glow = ctx.createRadialGradient(beaconX, beaconY, 0, beaconX, beaconY, 12);
+        glow.addColorStop(0, `rgba(${ar},${ag},${ab},0.75)`);
+        glow.addColorStop(1, `rgba(${ar},${ag},${ab},0)`);
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(beaconX, beaconY, 12, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.beginPath();
+        ctx.arc(beaconX, beaconY, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   };
 
@@ -705,6 +858,7 @@ function createStarfieldRenderer() {
 
     for (let r = 0; r < ripples.length; r++) {
       const rp = ripples[r];
+      if (rp.radius <= 0) continue;
       ctx.strokeStyle = `rgba(${ar},${ag},${ab},${((1 - rp.progress) * 0.48).toFixed(3)})`;
       ctx.lineWidth = 1.4;
       ctx.beginPath();
@@ -797,9 +951,13 @@ export default function InteractiveSectionBg({
 
       for (let i = ripples.length - 1; i >= 0; i--) {
         const rp = ripples[i];
-        rp.progress = (now - rp.start) / rp.dur;
-        rp.radius = rp.maxR * (1 - Math.pow(1 - Math.min(1, rp.progress), 3));
-        if (rp.progress >= 1) ripples.splice(i, 1);
+        const rawProgress = (now - rp.start) / rp.dur;
+        if (rawProgress >= 1) {
+          ripples.splice(i, 1);
+          continue;
+        }
+        rp.progress = Math.max(0, Math.min(1, rawProgress));
+        rp.radius = Math.max(0, rp.maxR * (1 - Math.pow(1 - rp.progress, 3)));
       }
 
       renderer.draw(ctx, width, height, t, smoothPtr, ripples, accentRef.current);

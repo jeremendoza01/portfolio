@@ -1,7 +1,12 @@
+import SectionSignature from './anime/SectionSignature';
 import { useEffect, useRef, useState } from 'react';
 import { gsap, prefersReducedMotion } from '../lib/motion';
 import { EXPERIENCE } from '../data/portfolioData';
 import InteractiveSectionBg from './InteractiveSectionBg';
+import KineticPolyhedron from './anime/KineticPolyhedron';
+import LottieFigure from './lottie/LottieFigure';
+import holoSeal from '../assets/lottie/holo-seal.json';
+import { POLY_MODELS } from '../lib/animeShapes';
 
 const STATEMENT_WORDS = [
   { t: 'Desarrollador' },
@@ -39,7 +44,9 @@ export default function AboutSection({ repoTotal, accentHex }) {
   const statRefs = useRef([]);
   const badgeWrapRef = useRef(null);
   const badgeCardRef = useRef(null);
+  const holoSealRef = useRef(null);
   const [imgFailed, setImgFailed] = useState(false);
+  const [polyLabel, setPolyLabel] = useState(POLY_MODELS[0].label);
 
   const stats = [
     { val: repoTotal, sup: '+', lbl: 'repos en GitHub' },
@@ -199,6 +206,7 @@ export default function AboutSection({ repoTotal, accentHex }) {
         data-aos="fade-up"
         className="relative z-[1] mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
       >
+        <SectionSignature />
         <span className="grid h-11 w-11 flex-none place-items-center self-center rounded-full border font-mono text-[13px]" style={{ borderColor: 'var(--acc)', color: 'var(--acc)' }}>
           02
         </span>
@@ -298,7 +306,23 @@ export default function AboutSection({ repoTotal, accentHex }) {
           data-aos-delay="120"
           className="order-first flex flex-col items-center justify-center select-none lg:order-none"
         >
-          <div ref={badgeCardRef} className="flex w-full flex-col items-center will-change-transform">
+          <div
+            ref={badgeCardRef}
+            onPointerEnter={() => {
+              holoSealRef.current?.setSpeed(1.45);
+              holoSealRef.current?.playSegments(
+                [
+                  [90, 120],
+                  [0, 90],
+                ],
+                true
+              );
+            }}
+            onPointerLeave={() => {
+              holoSealRef.current?.setSpeed(1);
+            }}
+            className="flex w-full flex-col items-center will-change-transform"
+          >
             <div className="h-14 w-3.5 rounded-t-full border-x border-black/30" style={{ background: 'var(--acc)', boxShadow: '0 6px 14px rgba(0, 0, 0, .45)' }} aria-hidden="true" />
             <div
               style={{
@@ -331,13 +355,26 @@ export default function AboutSection({ repoTotal, accentHex }) {
                   </text>
                 </svg>
               </div>
-              <div className="font-display text-2xl font-extrabold leading-[1.02] tracking-[-0.02em]">
-                Jeremías Adriel
-                <br />
-                Mendoza
-              </div>
-              <div className="mt-2 font-mono text-[11px]" style={{ color: 'var(--acc)' }}>
-                Full Stack Developer
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-display text-2xl font-extrabold leading-[1.02] tracking-[-0.02em]">
+                    Jeremías Adriel
+                    <br />
+                    Mendoza
+                  </div>
+                  <div className="mt-2 font-mono text-[11px]" style={{ color: 'var(--acc)' }}>
+                    Full Stack Developer
+                  </div>
+                </div>
+                <LottieFigure
+                  ref={holoSealRef}
+                  animationData={holoSeal}
+                  segments={[0, 90]}
+                  loop
+                  speed={1}
+                  staticFrame={0}
+                  className="mt-0.5 h-10 w-10 opacity-90"
+                />
               </div>
               <dl className="mt-3.5 grid gap-1.5 border-t border-dashed border-white/15 pt-3 font-mono text-[10px]">
                 <div className="flex justify-between">
@@ -356,8 +393,24 @@ export default function AboutSection({ repoTotal, accentHex }) {
               <div className="badge-barcode mt-3.5 h-[34px] rounded opacity-85" />
             </div>
           </div>
+
+          {/* Escultura vectorial 2.5D (Anime.js): click o arrastre elástico sin interferir con el tilt del Dev Pass */}
+          <div className="mt-4 flex w-full max-w-[280px] items-center justify-between gap-3 rounded-[16px] border border-white/10 bg-[#111116]/90 px-3.5 py-2.5">
+            <div className="min-w-0 font-mono">
+              <span className="block text-[9.5px] uppercase tracking-[0.12em] text-[#8d8d97]">blueprint core · 2.5d</span>
+              <span className="block truncate text-[12px] font-semibold" style={{ color: 'var(--acc)' }}>
+                {polyLabel}
+              </span>
+              <span className="block text-[9.5px] text-[#8d8d97]/80">click o arrastrá para ciclar</span>
+            </div>
+            <KineticPolyhedron
+              onModelChange={(m) => setPolyLabel(m.label)}
+              className="h-[52px] w-[52px] shrink-0"
+            />
+          </div>
         </div>
       </div>
     </section>
   );
 }
+

@@ -166,6 +166,8 @@ export default function AudioMotionWave({
         analyzerRef.current = analyzer;
         setReady(true);
         syncRunning();
+      } catch {
+        // Fallback visual silencioso (línea base de acento) si falla la carga del chunk
       } finally {
         booting = false;
       }

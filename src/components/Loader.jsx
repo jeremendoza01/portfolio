@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gsap, prefersReducedMotion } from '../lib/motion';
+import { safeSessionGet, safeSessionSet } from '../lib/safeStorage';
 
 const NOTES = ['E', 'A', 'D', 'G', 'B', 'e'];
 
@@ -29,13 +30,13 @@ export default function Loader({ onStart, onDone }) {
   }, [onDone]);
 
   useEffect(() => {
-    if (prefersReducedMotion() || sessionStorage.getItem('jm-booted') || window.location.hash) {
+    if (prefersReducedMotion() || safeSessionGet('jm-booted') || window.location.hash) {
       setGone(true);
       onDone?.();
       return undefined;
     }
 
-    sessionStorage.setItem('jm-booted', '1');
+    safeSessionSet('jm-booted', '1');
     document.body.classList.add('loading');
     onStart?.();
 

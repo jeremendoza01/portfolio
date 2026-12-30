@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Lenis from 'lenis';
 import { AOS, ScrollTrigger, getLenis, gsap, prefersReducedMotion, refreshScrollEffects, setLenis } from './lib/motion';
+import { safeLocalGet, safeLocalSet } from './lib/safeStorage';
 import { audioRig } from './audio/audioRig';
 import { ACCENTS, FALLBACK_REPOS, GH_USER, REPO_META } from './data/portfolioData';
 import Loader from './components/Loader';
@@ -19,7 +20,11 @@ import AudioLabView from './components/AudioLabView';
 
 export default function App() {
   const [screen, setScreen] = useState('main'); // 'main' (Estudio 3D + Portfolio) | 'audiolab'
-  const [accIdx, setAccIdx] = useState(() => +(localStorage.getItem('jm-acc') || 0) % ACCENTS.length);
+  const [accIdx, setAccIdx] = useState(() => {
+    const raw = Number.parseInt(safeLocalGet('jm-acc', '0'), 10);
+    if (!Number.isFinite(raw)) return 0;
+    return ((raw % ACCENTS.length) + ACCENTS.length) % ACCENTS.length;
+  });
   const [activeIdx, setActiveIdx] = useState(0);
   const [scrolled, setScrolled] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(audioRig.enabled);
@@ -45,10 +50,17 @@ export default function App() {
     toastTimerRef.current = setTimeout(() => setToastVisible(false), 2400);
   }, []);
 
+  useEffect(
+    () => () => {
+      clearTimeout(toastTimerRef.current);
+    },
+    []
+  );
+
   useEffect(() => {
     document.documentElement.style.setProperty('--acc', accent.hex);
     document.documentElement.style.setProperty('--acc-rgb', accent.rgb);
-    localStorage.setItem('jm-acc', String(accIdx));
+    safeLocalSet('jm-acc', accIdx);
   }, [accIdx, accent]);
 
   const cycleAccent = useCallback(() => {
@@ -93,7 +105,11 @@ export default function App() {
   }, [scrollToSection]);
 
   const openAudioLab = useCallback(() => {
-    audioRig.ensure();
+    try {
+      audioRig.ensure();
+    } catch {
+      // No bloquear la apertura del Audio Lab si Web Audio está restringido
+    }
     setScreen('audiolab');
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
@@ -214,10 +230,15 @@ export default function App() {
     else lenis.start();
   }, [termOpen, loaderActive]);
 
-  // Fetch dinámico de repos de GitHub
+  // Fetch dinámico de repos de GitHub con timeout y cancelación limpia
   useEffect(() => {
     let alive = true;
-    fetch(`https://api.github.com/users/${GH_USER}/repos?per_page=100&sort=pushed`)
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = setTimeout(() => ac?.abort(), 8000);
+
+    fetch(`https://api.github.com/users/${GH_USER}/repos?per_page=100&sort=pushed`, {
+      signal: ac?.signal,
+    })
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((data) => {
         if (!alive || !Array.isArray(data)) return;
@@ -237,9 +258,13 @@ export default function App() {
           });
         setRepos(mapped);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => clearTimeout(timeoutId));
+
     return () => {
       alive = false;
+      clearTimeout(timeoutId);
+      ac?.abort();
     };
   }, []);
 
@@ -268,10 +293,16 @@ export default function App() {
   }, [termOpen]);
 
   useEffect(() => {
+    let hashTimer = 0;
     if (window.location.hash) {
-      const target = document.querySelector(window.location.hash);
+      let target = null;
+      try {
+        target = document.querySelector(window.location.hash);
+      } catch {
+        target = null;
+      }
       if (target) {
-        setTimeout(() => {
+        hashTimer = setTimeout(() => {
           const lenis = getLenis();
           if (lenis) lenis.scrollTo(target, { immediate: true });
           else window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY);
@@ -279,11 +310,7 @@ export default function App() {
         }, 120);
       }
     }
-    console.log(
-      '%c JM %c React + Three.js + GSAP + p5.js + Lenis + AOS ',
-      'background:#c8ff2e;color:#000;font-weight:700;padding:4px 6px;border-radius:4px 0 0 4px',
-      'background:#111;color:#c8ff2e;padding:4px 6px;border-radius:0 4px 4px 0'
-    );
+    return () => clearTimeout(hashTimer);
   }, []);
 
   const handleLoaderStart = useCallback(() => setLoaderActive(true), []);
@@ -330,7 +357,7 @@ export default function App() {
             onOpenAudioLab={openAudioLab}
           />
 
-          <main className="overflow-x-clip">
+          <main className="relative z-[1] overflow-x-clip">
             <StudioIntroView
               accentHex={accent.hex}
               onScrollToSection={scrollToSection}

@@ -1,9 +1,11 @@
+import SectionSignature from './anime/SectionSignature';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { gsap, prefersReducedMotion } from '../lib/motion';
 import { audioRig } from '../audio/audioRig';
 import { BLACK_KEYS, SOFT_SKILLS, STACK_CATS, WHITE_KEYS } from '../data/portfolioData';
 import AudioMotionWave from './AudioMotionWave';
 import InteractiveSectionBg from './InteractiveSectionBg';
+import KineticGridField from './anime/KineticGridField';
 
 const CAT_COLOR = {
   lang: 'var(--c-lang)',
@@ -15,6 +17,7 @@ const CAT_COLOR = {
 export default function StackRig({ accentHex = '#c8ff2e', onToast }) {
   const sectionRef = useRef(null);
   const langBarRefs = useRef([]);
+  const gridRef = useRef(null);
 
   const [audioMode, setAudioMode] = useState(audioRig.mode);
   const [sectionVisible, setSectionVisible] = useState(false);
@@ -29,7 +32,22 @@ export default function StackRig({ accentHex = '#c8ff2e', onToast }) {
   const pointerDownRef = useRef(false);
   const visibleRef = useRef(false);
 
-  const finePointer = typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const [finePointer, setFinePointer] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const onChange = (e) => setFinePointer(e.matches);
+    setFinePointer(mq.matches);
+    if (mq.addEventListener) mq.addEventListener('change', onChange);
+    else mq.addListener?.(onChange);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener('change', onChange);
+      else mq.removeListener?.(onChange);
+    };
+  }, []);
 
   const keyByMidi = useMemo(() => {
     const map = {};
@@ -74,7 +92,13 @@ export default function StackRig({ accentHex = '#c8ff2e', onToast }) {
           desc: k.desc,
         });
       }
-      if (sound) audioRig.note(midi, dur);
+      if (sound) {
+        audioRig.note(midi, dur);
+        // Onda elástica desde la posición proporcional de la tecla, con el color de su categoría
+        const whiteIdx = WHITE_KEYS.findIndex((w) => w.midi === midi);
+        const fx = whiteIdx >= 0 ? (whiteIdx + 0.5) / WHITE_KEYS.length : ((k.pos ?? 0) + 1) / (WHITE_KEYS.length || 14);
+        gridRef.current?.ripple(fx, k.cat);
+      }
     },
     [flashKey, keyByMidi]
   );
@@ -88,6 +112,8 @@ export default function StackRig({ accentHex = '#c8ff2e', onToast }) {
     return () => {
       unsub();
       window.removeEventListener('pointerup', onUp);
+      Object.values(keyTimersRef.current).forEach((id) => clearTimeout(id));
+      keyTimersRef.current = {};
     };
   }, []);
 
@@ -172,6 +198,7 @@ export default function StackRig({ accentHex = '#c8ff2e', onToast }) {
         data-aos="fade-up"
         className="relative z-[1] mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
       >
+        <SectionSignature />
         <span
           className="grid h-11 w-11 flex-none place-items-center self-center rounded-full border font-mono text-[13px]"
           style={{ borderColor: 'var(--acc)', color: 'var(--acc)' }}
@@ -218,8 +245,12 @@ export default function StackRig({ accentHex = '#c8ff2e', onToast }) {
               active={sectionVisible}
               className="pointer-events-none absolute inset-0 opacity-85"
             />
+            <KineticGridField
+              ref={gridRef}
+              className="absolute right-3 top-2.5 z-[1] hidden h-[30px] w-[88px] sm:block"
+            />
             <div
-              className="relative z-[1] flex h-full flex-col justify-center px-3.5 font-mono sm:px-5"
+              className="relative z-[1] flex h-full flex-col justify-center px-3.5 font-mono sm:px-5 sm:pr-28"
               style={{ color: 'var(--acc)', textShadow: '0 0 8px rgba(var(--acc-rgb), .6)' }}
             >
               <span className="truncate text-[10px] uppercase tracking-[0.15em] opacity-75">{lcd.cat}</span>
@@ -360,3 +391,4 @@ export default function StackRig({ accentHex = '#c8ff2e', onToast }) {
     </section>
   );
 }
+

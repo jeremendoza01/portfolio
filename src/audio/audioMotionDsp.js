@@ -112,7 +112,7 @@ export class AudioMotionDsp {
         source: tap,
         connectSpeakers: false, // Solo análisis DSP: nunca duplica señal ni acopla micrófono
         useCanvas: false, // Headless: 0 dibujo 2D extra
-        fftSize: 2048, // Ventana de ~42 ms para respuesta instantánea
+        fftSize: 1024, // Ventana de ~21 ms: reduce a la mitad la latencia FFT frente a 2048
         mode: 4, // 1/6 octava logarítmica (~55 bandas musicales de 28 Hz a 16 kHz)
         frequencyScale: 'log',
         channelLayout: 'single',
@@ -121,11 +121,13 @@ export class AudioMotionDsp {
         minDecibels: -78,
         maxDecibels: -18,
         linearAmplitude: false, // Escala dB psicoacústica: preserva presencia real de medios y agudos
-        smoothing: 0.2, // Ataque inmediato (~20 ms); la caída sedosa vive en la escena 3D
+        smoothing: 0.06, // Ataque inmediato sin retardo; la caída sedosa la aplica la escena 3D
         weightingFilter: '',
         start: true,
       });
       this.frame.ready = true;
+    } catch {
+      // Mantiene el fallback integrado de audioRig.getTelemetry() si falla la carga del chunk
     } finally {
       this.booting = false;
     }

@@ -1,13 +1,30 @@
+import SectionSignature from './anime/SectionSignature';
 import { useEffect, useRef, useState } from 'react';
+import { prefersReducedMotion } from '../lib/motion';
 import P5AmbientField from './P5AmbientField';
+import LottieFigure from './lottie/LottieFigure';
+import confirmBurst from '../assets/lottie/confirm-burst.json';
 
 const WORDS = ['¿Construimos', 'algo', 'juntos?'];
 
 export default function ContactSection({ accentHex, onToast }) {
   const secRef = useRef(null);
   const charRefs = useRef([]);
+  const mailConfirmRef = useRef(null);
+  const cvConfirmRef = useRef(null);
+  const mailTimerRef = useRef(0);
+  const cvTimerRef = useRef(0);
   const [copied, setCopied] = useState(false);
+  const [cvDownloaded, setCvDownloaded] = useState(false);
   const [clock, setClock] = useState('--:--');
+
+  useEffect(
+    () => () => {
+      clearTimeout(mailTimerRef.current);
+      clearTimeout(cvTimerRef.current);
+    },
+    []
+  );
 
   // Reloj en vivo Villa Mercedes
   useEffect(() => {
@@ -28,13 +45,20 @@ export default function ContactSection({ accentHex, onToast }) {
     const tick = () => setClock(`${fmt.format(new Date())} (GMT-3)`);
     tick();
     const id = setInterval(tick, 15000);
-    return () => clearInterval(id);
+    const onVis = () => {
+      if (!document.hidden) tick();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, []);
 
   // Peso de fuente variable reactivo al cursor
   useEffect(() => {
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    if (!fine) return;
+    if (!fine || prefersReducedMotion()) return undefined;
 
     let visible = false;
     const io = new IntersectionObserver(
@@ -46,7 +70,7 @@ export default function ContactSection({ accentHex, onToast }) {
     if (secRef.current) io.observe(secRef.current);
 
     const onMove = (e) => {
-      if (!visible) return;
+      if (!visible || e.pointerType === 'touch') return;
       charRefs.current.forEach((el) => {
         if (!el) return;
         const r = el.getBoundingClientRect();
@@ -67,14 +91,52 @@ export default function ContactSection({ accentHex, onToast }) {
 
   const copyMail = async () => {
     const mail = 'mjeremiasadriel@gmail.com';
+    let ok = false;
     try {
-      await navigator.clipboard.writeText(mail);
-      setCopied(true);
-      onToast?.('¡email copiado! 📋');
-      setTimeout(() => setCopied(false), 2000);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(mail);
+        ok = true;
+      }
     } catch {
+      ok = false;
+    }
+
+    // Fallback para contextos HTTP (red local móvil) o WebViews sin Clipboard API
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = mail;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.pointerEvents = 'none';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, mail.length);
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        ok = false;
+      }
+    }
+
+    if (ok) {
+      setCopied(true);
+      mailConfirmRef.current?.playSegments([0, 48], true);
+      onToast?.('¡email copiado! 📋');
+      clearTimeout(mailTimerRef.current);
+      mailTimerRef.current = setTimeout(() => setCopied(false), 2200);
+    } else {
       window.location.href = `mailto:${mail}`;
     }
+  };
+
+  const handleCvDownload = () => {
+    setCvDownloaded(true);
+    cvConfirmRef.current?.playSegments([0, 48], true);
+    onToast?.('descargando CV · PDF');
+    clearTimeout(cvTimerRef.current);
+    cvTimerRef.current = setTimeout(() => setCvDownloaded(false), 2200);
   };
 
   let charIdx = 0;
@@ -92,6 +154,7 @@ export default function ContactSection({ accentHex, onToast }) {
         data-aos="fade-up"
         className="relative z-[1] mb-[clamp(40px,6.5vh,72px)] flex flex-wrap items-baseline gap-x-5 gap-y-3.5 border-b border-white/10 pb-5"
       >
+        <SectionSignature />
         <span
           className="grid h-11 w-11 flex-none place-items-center self-center rounded-full border font-mono text-[13px]"
           style={{ borderColor: 'var(--acc)', color: 'var(--acc)' }}
@@ -141,7 +204,20 @@ export default function ContactSection({ accentHex, onToast }) {
         className="relative z-[1] inline-flex max-w-full items-center gap-2.5 self-start rounded-full border border-white/15 px-4 py-3 font-mono text-[13px] transition-colors hover:border-[var(--acc)] hover:text-[var(--acc)] sm:gap-4 sm:px-7 sm:py-4 sm:text-[clamp(18px,2.5vw,32px)]"
       >
         <span className="truncate">mjeremiasadriel@gmail.com</span>
-        <i className={`bx shrink-0 ${copied ? 'bx-check' : 'bx-copy'}`} />
+        <span className="relative grid h-[1.15em] w-[1.15em] shrink-0 place-items-center">
+          <i className={`bx bx-copy transition-opacity duration-200 ${copied ? 'opacity-0' : 'opacity-100'}`} />
+          <LottieFigure
+            ref={mailConfirmRef}
+            animationData={confirmBurst}
+            loop={false}
+            autoplay={false}
+            staticFrame={47}
+            inheritColor
+            className={`pointer-events-none absolute inset-[-22%] h-[144%] w-[144%] transition-opacity duration-200 ${
+              copied ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        </span>
       </button>
 
       <div data-aos="fade-up" data-aos-delay="180" className="relative z-[1] mt-6 flex flex-wrap gap-2.5 sm:mt-7 sm:gap-3">
@@ -151,20 +227,50 @@ export default function ContactSection({ accentHex, onToast }) {
           { href: 'https://linktr.ee/JAMJDK', icon: 'bxl-spotify', label: 'Música · JAM JDK', cursor: 'música' },
           { href: 'https://wa.me/542664001759', icon: 'bxl-whatsapp', label: 'WhatsApp', cursor: 'whatsapp' },
           { href: './assets/CV-Jeremias-Mendoza.pdf', icon: 'bxs-file-pdf', label: 'CV', cursor: 'pdf', download: true },
-        ].map((s) => (
-          <a
-            key={s.label}
-            href={s.href}
-            download={s.download}
-            target={s.download ? undefined : '_blank'}
-            rel={s.download ? undefined : 'noopener noreferrer'}
-            data-cursor={s.cursor}
-            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#111116] px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-[#ecebe6] hover:text-black sm:gap-2.5 sm:px-5 sm:py-3.5 sm:text-base"
-          >
-            <i className={`bx ${s.icon} text-[20px] sm:text-[22px]`} />
-            <span>{s.label}</span>
-          </a>
-        ))}
+        ].map((s) => {
+          const isCv = Boolean(s.download);
+          return (
+            <a
+              key={s.label}
+              href={s.href}
+              download={s.download}
+              onClick={isCv ? handleCvDownload : undefined}
+              target={s.download ? undefined : '_blank'}
+              rel={s.download ? undefined : 'noopener noreferrer'}
+              data-cursor={s.cursor}
+              style={
+                isCv && cvDownloaded
+                  ? { borderColor: 'var(--acc)', color: 'var(--acc)' }
+                  : undefined
+              }
+              className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#111116] px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-[#ecebe6] hover:text-black sm:gap-2.5 sm:px-5 sm:py-3.5 sm:text-base"
+            >
+              {isCv ? (
+                <span className="relative grid h-[22px] w-[22px] shrink-0 place-items-center">
+                  <i
+                    className={`bx ${s.icon} text-[20px] transition-opacity duration-200 sm:text-[22px] ${
+                      cvDownloaded ? 'opacity-0' : 'opacity-100'
+                    }`}
+                  />
+                  <LottieFigure
+                    ref={cvConfirmRef}
+                    animationData={confirmBurst}
+                    loop={false}
+                    autoplay={false}
+                    staticFrame={47}
+                    inheritColor
+                    className={`pointer-events-none absolute inset-[-20%] h-[140%] w-[140%] transition-opacity duration-200 ${
+                      cvDownloaded ? 'opacity-100' : 'opacity-0'
+                    }`}
+                  />
+                </span>
+              ) : (
+                <i className={`bx ${s.icon} text-[20px] sm:text-[22px]`} />
+              )}
+              <span>{s.label}</span>
+            </a>
+          );
+        })}
       </div>
 
       <footer className="relative z-[1] mt-auto flex flex-wrap justify-between gap-3 pt-14 font-mono text-xs text-[#8d8d97] sm:gap-3.5 sm:pt-20">
@@ -179,3 +285,4 @@ export default function ContactSection({ accentHex, onToast }) {
     </section>
   );
 }
+

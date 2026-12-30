@@ -5,6 +5,7 @@
 //  - MOIRÉ:     Esfera Cinética Op-Art Moiré (doble esfera contrarrotante con interferencia óptica real 360°)
 
 import * as THREE from 'three';
+import { getQuality } from './quality';
 
 export const LAB_CAMERAS = {
   isometric: {
@@ -43,7 +44,24 @@ export const LAB_CAMERAS = {
     fov: 43,
     target: [0, -0.04, 0],
   },
+  dynamic: {
+    id: 'dynamic',
+    label: '05 · Dinámica',
+    radius: 9.8,
+    theta: 0.35,
+    phi: 1.08,
+    fov: 42,
+    target: [0, -0.04, 0],
+  },
 };
+
+// Planos cinematográficos que recorre suavemente el modo 05 · Dinámica
+const DYNAMIC_SHOTS = [
+  { radius: 9.2, phi: 1.26, fov: 40, spin: 0.16, targetY: -0.02 }, // Rasante heroico
+  { radius: 10.6, phi: 0.88, fov: 43, spin: 0.22, targetY: -0.05 }, // Grúa ascendente
+  { radius: 12.2, phi: 0.32, fov: 45, spin: -0.14, targetY: -0.18 }, // Cenital mandala
+  { radius: 8.6, phi: 1.12, fov: 41, spin: 0.19, targetY: 0.02 }, // Acercamiento orbital
+];
 
 const MODE_LIST = ['chladni', 'automata', 'lissajous', 'interference'];
 
@@ -53,6 +71,59 @@ const MODE_VECTORS = {
   lissajous: [0, 0, 1, 0],
   interference: [0, 0, 0, 1],
 };
+
+export const LAB_ATMOSPHERES = [
+  {
+    id: 'fluid',
+    label: 'Fluido',
+    short: 'Flu',
+    desc: 'tinta líquida iridiscente y mármol cósmico',
+    weights: [1, 0, 0, 0],
+    fogHex: 0x06060b,
+    fogDensity: 0.014,
+    hemiSky: 0xd8e4ff,
+    hemiGround: 0x090710,
+    beamStrength: 0.42,
+  },
+  {
+    id: 'aurora',
+    label: 'Aurora',
+    short: 'Aur',
+    desc: 'cortinas boreales y bruma polar',
+    weights: [0, 1, 0, 0],
+    fogHex: 0x050b13,
+    fogDensity: 0.017,
+    hemiSky: 0xbde8ff,
+    hemiGround: 0x08131d,
+    beamStrength: 0.72,
+  },
+  {
+    id: 'nebula',
+    label: 'Nebulosa',
+    short: 'Neb',
+    desc: 'nubes cósmicas y polvo estelar',
+    weights: [0, 0, 1, 0],
+    fogHex: 0x080614,
+    fogDensity: 0.016,
+    hemiSky: 0xdec8ff,
+    hemiGround: 0x11081d,
+    beamStrength: 0.56,
+  },
+  {
+    id: 'void',
+    label: 'Obsidiana',
+    short: 'Obs',
+    desc: 'tinta oscura minimalista',
+    weights: [0, 0, 0, 1],
+    fogHex: 0x050609,
+    fogDensity: 0.019,
+    hemiSky: 0xdce6f5,
+    hemiGround: 0x0a0c12,
+    beamStrength: 0.22,
+  },
+];
+
+const ATMO_BY_ID = Object.fromEntries(LAB_ATMOSPHERES.map((a) => [a.id, a]));
 
 const HARMONIC_MODES = [
   [3, 2],
@@ -437,6 +508,248 @@ const STAGE_HALO_FRAGMENT = /* glsl */ `
   }
 `;
 
+// ─── SHADER 6: Cúpula Atmosférica 360° (Fluido Iridiscente · Aurora · Nebulosa · Obsidiana) ───
+const ATMO_DOME_VERTEX = /* glsl */ `
+  varying vec3 vDir;
+  void main() {
+    vDir = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const ATMO_DOME_FRAGMENT = /* glsl */ `
+  uniform vec3 uAccent;
+  uniform vec4 uAtmoWeights; // x: fluid, y: aurora, z: nebula, w: void
+  uniform float uTime;
+  uniform float uBass;
+  uniform float uMid;
+  uniform float uTreble;
+  uniform float uBeatJump;
+  uniform float uSnare;
+
+  varying vec3 vDir;
+
+  float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
+
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  }
+
+  float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+    for (int i = 0; i < 4; i++) {
+      v += a * vnoise(p);
+      p = rot * p * 2.03 + vec2(17.3, 9.2);
+      a *= 0.5;
+    }
+    return v;
+  }
+
+  // Polvo mineral / estrellas circulares nítidas (sin bloques cuadrados)
+  float starLayer(vec2 p, float scale, float threshold, float t) {
+    vec2 g = p * scale;
+    vec2 id = floor(g);
+    vec2 f = fract(g) - 0.5;
+    float rnd = hash21(id);
+    if (rnd < threshold) return 0.0;
+    vec2 jitter = vec2(hash21(id + 13.7), hash21(id + 47.3)) - 0.5;
+    float dist = length(f - jitter * 0.55);
+    float tw = 0.5 + 0.5 * sin(t * (1.5 + rnd * 3.2) + rnd * 62.8);
+    return smoothstep(0.18, 0.02, dist) * tw;
+  }
+
+  void main() {
+    vec3 d = normalize(vDir);
+    float y = d.y;
+    float az = atan(d.z, d.x);
+    float skyMask = smoothstep(-0.18, 0.22, y);
+
+    // Coordenadas esféricas 100% sin costuras para arte fluido acrílico / mármol líquido
+    vec2 fp = vec2(d.x * 2.15 + d.z * 0.85, d.y * 2.35 - d.z * 0.95);
+    float tf = uTime * 0.048;
+    vec2 q = vec2(
+      fbm(fp + vec2(0.0, tf)),
+      fbm(fp + vec2(5.2, 1.3) - vec2(tf * 0.72, 0.0))
+    );
+    vec2 r = vec2(
+      fbm(fp + 4.1 * q + vec2(1.7, 9.2) + vec2(tf * 0.85, -tf * 0.42)),
+      fbm(fp + 4.1 * q + vec2(8.3, 2.8) + vec2(-tf * 0.48, tf * 0.68))
+    );
+    float warp = fbm(fp + 3.4 * r);
+    float curl = fbm(fp * 2.6 + 4.8 * r - q * 1.9);
+
+    // Polvo mineral cósmico circular fino (como destellos atrapados en tinta negra)
+    float mineralDust = starLayer(fp, 22.0, 0.93, uTime) * 0.7
+                      + starLayer(fp + 7.1, 46.0, 0.95, uTime * 1.3) * 0.55;
+    float star = starLayer(vec2(az * 2.2, y * 4.4), 9.0, 0.92, uTime) * smoothstep(0.0, 0.28, y);
+
+    // ── 0. FLUIDO IRIDISCENTE: tinta obsidiana + ríos acrílicos nítidos violeta / hielo / perla ──
+    vec3 inkBase = vec3(0.015, 0.016, 0.022);
+
+    // Campo de marmoleado con bordes nítidos tipo pintura acrílica vertida (acrylic pour)
+    float field = warp * 0.72 + curl * 0.44 - 0.12;
+    // Bahías de tinta negra recortando con fuerza el río luminoso
+    float inkIsland = smoothstep(0.41, 0.51, field);
+    // Vetas en capas (efecto marbling: filamentos oscuros y plateados entrelazados)
+    float marbleBands = 0.5 + 0.5 * sin(warp * 15.0 + curl * 7.5 + r.x * 4.5);
+    float crispVeins = smoothstep(0.74, 0.93, marbleBands) * smoothstep(0.24, 0.50, field);
+    float darkTendrils = smoothstep(0.70, 0.87, sin(curl * 14.0 - warp * 9.0) * 0.5 + 0.5) * inkIsland;
+    float riverMask = clamp(inkIsland * (1.0 - darkTendrils * 0.72), 0.0, 1.0);
+    float pearlHighlight = smoothstep(0.56, 0.77, field + r.y * 0.14) * riverMask;
+    float edgeGlow = smoothstep(0.33, 0.45, field) * (1.0 - smoothstep(0.48, 0.62, field));
+
+    // Paleta iridiscente pura (como la referencia): violeta eléctrico → azul hielo → perla
+    vec3 iridViolet = vec3(0.80, 0.36, 1.00);
+    vec3 iridIce = vec3(0.44, 0.78, 1.00);
+    vec3 iridPearl = vec3(0.96, 0.97, 1.00);
+    float iridPhase = clamp(r.x * 0.95 + q.y * 0.42 - 0.12, 0.0, 1.0);
+    vec3 marbleCol = mix(iridViolet, iridIce, smoothstep(0.15, 0.72, iridPhase));
+    marbleCol = mix(marbleCol, iridPearl, clamp(pearlHighlight * 0.85, 0.0, 0.94));
+
+    float fEnergy = 0.76 + uBass * 0.28 + uMid * 0.22 + uBeatJump * 0.26;
+    vec3 fluidCol = inkBase
+      + marbleCol * riverMask * 0.68 * fEnergy
+      + mix(iridPearl, iridIce, 0.32) * crispVeins * (0.50 + uTreble * 0.42)
+      + mix(iridViolet, uAccent, 0.20) * edgeGlow * (0.36 + uMid * 0.28)
+      + mix(vec3(0.88, 0.92, 1.0), iridViolet, 0.3) * mineralDust * (0.44 + uTreble * 0.55);
+
+    // ── 1. AURORA BOREAL: cortinas ondulantes en verde/cian/acento ──
+    vec3 auroraBg = mix(vec3(0.018, 0.032, 0.058), vec3(0.035, 0.088, 0.125), smoothstep(0.65, -0.08, y));
+    float fold1 = sin(az * 3.0 + uTime * 0.22 + q.x * 3.2);
+    float fold2 = sin(az * 5.0 - uTime * 0.18 + r.y * 2.8);
+    float curtain1 = exp(-pow((y - (0.28 + fold1 * 0.09)) * 7.0, 2.0));
+    float curtain2 = exp(-pow((y - (0.44 + fold2 * 0.11)) * 6.0, 2.0));
+    float rays = 0.55 + 0.45 * curl;
+    vec3 auroraTeal = mix(vec3(0.10, 0.84, 0.72), uAccent, 0.46);
+    vec3 auroraViolet = vec3(0.38, 0.24, 0.82);
+    float aEnergy = 0.72 + uMid * 0.42 + uTreble * 0.35 + uBeatJump * 0.25;
+    vec3 auroraCol = auroraBg
+      + auroraTeal * curtain1 * rays * 0.38 * aEnergy
+      + mix(auroraViolet, uAccent, 0.35) * curtain2 * rays * 0.28 * aEnergy
+      + vec3(0.82, 0.94, 1.0) * star * 0.65;
+
+    // ── 2. NEBULOSA CÓSMICA: nubes profundas + resplandor estelar ──
+    vec3 nebBg = mix(vec3(0.024, 0.018, 0.052), vec3(0.068, 0.036, 0.125), smoothstep(0.75, -0.05, y));
+    float dustBand = exp(-pow((y - 0.22 - sin(az * 2.0) * 0.16) * 3.4, 2.0));
+    vec3 nebRose = mix(vec3(0.62, 0.22, 0.84), uAccent, 0.25);
+    vec3 nebCyan = vec3(0.22, 0.52, 0.92);
+    float nEnergy = 0.78 + uBass * 0.38 + uBeatJump * 0.34 + uMid * 0.2;
+    vec3 nebulaCol = nebBg
+      + nebRose * smoothstep(0.32, 0.82, warp) * (0.34 + dustBand * 0.28) * nEnergy
+      + nebCyan * smoothstep(0.38, 0.85, q.x) * 0.24 * skyMask * (0.85 + uTreble * 0.45)
+      + mix(vec3(1.0), uAccent, 0.22) * (star * 0.95 + mineralDust * 0.3);
+
+    // ── 3. OBSIDIANA: tinta oscura minimalista con filamentos plateados muy sutiles ──
+    vec3 voidCol = mix(vec3(0.024, 0.027, 0.040), vec3(0.012, 0.014, 0.021), smoothstep(-0.05, 0.6, y))
+      + mix(vec3(0.82, 0.86, 0.96), uAccent, 0.35) * crispVeins * (0.14 + uBass * 0.14 + uBeatJump * 0.1)
+      + vec3(0.85, 0.9, 1.0) * (star * 0.45 + mineralDust * 0.2);
+
+    vec3 col = fluidCol * uAtmoWeights.x
+             + auroraCol * uAtmoWeights.y
+             + nebulaCol * uAtmoWeights.z
+             + voidCol * uAtmoWeights.w;
+
+    // Suelo oscuro suave para enmarcar las ondas 3D con máximo contraste
+    float groundFade = smoothstep(-0.46, -0.06, y);
+    col = mix(vec3(0.014, 0.016, 0.023), col, groundFade);
+
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+// ─── SHADER 7: Haces Volumétricos Atmosféricos ───
+const ATMO_BEAM_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vNormalView;
+  varying vec3 vViewPos;
+  void main() {
+    vUv = uv;
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    vViewPos = -mvPos.xyz;
+    vNormalView = normalize(normalMatrix * normal);
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const ATMO_BEAM_FRAGMENT = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uTime;
+  uniform float uIntensity;
+  uniform float uSeed;
+
+  varying vec2 vUv;
+  varying vec3 vNormalView;
+  varying vec3 vViewPos;
+
+  void main() {
+    vec3 N = normalize(vNormalView);
+    vec3 V = normalize(vViewPos);
+    float edgeSoft = pow(abs(dot(N, V)), 1.9);
+    float vertical = smoothstep(0.0, 0.32, vUv.y) * smoothstep(1.0, 0.14, vUv.y);
+    float shimmer = 0.72 + 0.28 * sin(vUv.x * 18.84 + uTime * 0.55 + uSeed * 6.28);
+    float alpha = edgeSoft * vertical * shimmer * uIntensity * 0.14;
+    if (alpha < 0.002) discard;
+    gl_FragColor = vec4(uColor, alpha);
+  }
+`;
+
+// ─── SHADER 8: Bokeh / Luciérnagas Ambientales (movimiento orgánico continuo) ───
+const ATMO_MOTE_VERTEX = /* glsl */ `
+  uniform float uTime;
+  uniform float uPixelRatio;
+  uniform float uRms;
+  attribute float aSeed;
+  attribute float aSpeed;
+  varying float vTwinkle;
+  varying float vSeed;
+
+  void main() {
+    vec3 pos = position;
+    float t = uTime * aSpeed + aSeed * 6.2831;
+    pos.x += sin(t * 0.65) * 0.55;
+    pos.z += cos(t * 0.58) * 0.55;
+    pos.y = mod(pos.y + uTime * (0.14 + aSeed * 0.16) + 0.8, 6.8) - 0.8;
+
+    vTwinkle = 0.45 + 0.55 * sin(uTime * (1.2 + aSeed * 2.4) + aSeed * 24.0);
+    vSeed = aSeed;
+
+    vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+    gl_Position = projectionMatrix * mvPos;
+    float sz = mix(3.2, 8.8, aSeed) * (1.0 + uRms * 0.35);
+    gl_PointSize = sz * uPixelRatio * (10.0 / max(3.5, -mvPos.z));
+  }
+`;
+
+const ATMO_MOTE_FRAGMENT = /* glsl */ `
+  uniform vec3 uAccent;
+  uniform vec3 uTint;
+  varying float vTwinkle;
+  varying float vSeed;
+
+  void main() {
+    vec2 uv = gl_PointCoord - 0.5;
+    float d = length(uv);
+    if (d > 0.5) discard;
+    float bokeh = smoothstep(0.5, 0.04, d);
+    vec3 col = mix(uTint, uAccent, step(0.45, vSeed) * 0.72);
+    float alpha = pow(bokeh, 1.65) * vTwinkle * 0.38;
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
 export class CymaticAudioScene {
   constructor({
     container,
@@ -444,6 +757,7 @@ export class CymaticAudioScene {
     reducedMotion = false,
     cameraMode = 'isometric',
     animMode = 'chladni',
+    atmosphere = 'fluid',
     onCoreClick,
   }) {
     this.container = container;
@@ -452,7 +766,9 @@ export class CymaticAudioScene {
 
     this.width = container.clientWidth || window.innerWidth;
     this.height = container.clientHeight || window.innerHeight;
+    this.q = getQuality();
     this.disposed = false;
+    this.contextLost = false;
     this.cineMode = false;
     this.t = 0;
     this.lastTime = performance.now();
@@ -475,6 +791,18 @@ export class CymaticAudioScene {
     this.modeWeightsTarget = new THREE.Vector4(...initVec);
     this.modelScales = MODE_LIST.map((_, i) => (i === this.activeModelIdx ? 1 : 0));
 
+    const initAtmo = ATMO_BY_ID[atmosphere] || LAB_ATMOSPHERES[0];
+    this.atmosphereId = initAtmo.id;
+    this.atmoWeights = new THREE.Vector4(...initAtmo.weights);
+    this.atmoWeightsTarget = new THREE.Vector4(...initAtmo.weights);
+    this.atmoFogTarget = new THREE.Color(initAtmo.fogHex);
+    this.atmoHemiSkyTarget = new THREE.Color(initAtmo.hemiSky);
+    this.atmoHemiGroundTarget = new THREE.Color(initAtmo.hemiGround);
+    this.atmoFogDensityTarget = initAtmo.fogDensity;
+    this.atmoBeamTarget = initAtmo.beamStrength;
+    this.atmoBeamCurrent = initAtmo.beamStrength;
+    this.tmpBeamColor = new THREE.Color();
+
     this.targetN = 4.0;
     this.targetM = 3.0;
     this.currentN = 4.0;
@@ -494,12 +822,25 @@ export class CymaticAudioScene {
     this.ivoryColor = new THREE.Color('#fbfbf8');
 
     this.pulses = [];
+    this.scheduledPulses = [];
+    this.getAudioClock = null;
     this.smoothedWave = new Float32Array(RING_SEGMENTS);
     this.ringLevels = new Float32Array(RING_COUNT);
     this.bassLayerLevels = new Float32Array(3);
     this.polarSegs = 192;
     this.polarSmoothed = new Float32Array(this.polarSegs + 1);
     this.bands = { subBass: 0, bass: 0, lowMid: 0, mid: 0, highMid: 0, treble: 0, rms: 0, centroid: 0.35 };
+
+    // Estado de coreografía viva de cámara (siempre cede paso al arrastre manual)
+    this.camMotionT = 0;
+    this.camAnchor = {
+      radius: initialCam.radius,
+      theta: initialCam.theta,
+      phi: initialCam.phi,
+    };
+    this.userOrbitPause = 0;
+    this.dynamicShotIdx = 0;
+    this.dynamicShotTimer = 0;
 
     this.dragging = false;
     this.dragMoved = false;
@@ -528,14 +869,15 @@ export class CymaticAudioScene {
     this.portraitFovBoost = t * 14;
     this.portraitShiftY = t * -0.42;
     if (this.scene?.fog) {
-      this.scene.fog.density = 0.019 - t * 0.006;
+      const baseDens = this.atmoFogDensityTarget || 0.018;
+      this.scene.fog.density = Math.max(0.008, baseDens - t * 0.005);
     }
   }
 
   initScene() {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x06070a);
-    this.scene.fog = new THREE.FogExp2(0x06070a, 0.019);
+    this.scene.background = this.atmoFogTarget.clone();
+    this.scene.fog = new THREE.FogExp2(this.atmoFogTarget.getHex(), this.atmoFogDensityTarget);
     this.updateResponsiveMetrics();
 
     this.camera = new THREE.PerspectiveCamera(
@@ -547,17 +889,34 @@ export class CymaticAudioScene {
     this.applySphericalCamera(true);
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: this.q.antialias,
       powerPreference: 'high-performance',
     });
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = this.q.dpr;
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(this.width, this.height);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.container.appendChild(this.renderer.domElement);
 
+    this.onContextLost = (e) => {
+      if (this.disposed) return;
+      e.preventDefault();
+      this.contextLost = true;
+    };
+    this.onContextRestored = () => {
+      if (this.disposed) return;
+      this.contextLost = false;
+      this.lastTime = performance.now();
+      this.resize();
+    };
+    this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost, false);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestored, false);
+
     this.buildLights();
+    this.buildAtmosphereDome();
+    this.buildAtmosphereBeams();
+    this.buildAtmosphereMotes(dpr);
     this.buildStageHalo();
     this.buildInnerChladniEye(dpr);
     this.buildConcentricWaves();
@@ -566,8 +925,104 @@ export class CymaticAudioScene {
     this.buildFinalModels();
   }
 
+  buildAtmosphereDome() {
+    const geo = new THREE.SphereGeometry(48, 36, 22);
+    this.atmoDomeMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uAccent: { value: this.accentColor.clone() },
+        uAtmoWeights: { value: this.atmoWeights },
+        uTime: { value: 0 },
+        uBass: { value: 0 },
+        uMid: { value: 0 },
+        uTreble: { value: 0 },
+        uBeatJump: { value: 0 },
+        uSnare: { value: 0 },
+      },
+      vertexShader: ATMO_DOME_VERTEX,
+      fragmentShader: ATMO_DOME_FRAGMENT,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+    });
+    this.atmoDome = new THREE.Mesh(geo, this.atmoDomeMat);
+    this.atmoDome.renderOrder = -10;
+    this.scene.add(this.atmoDome);
+  }
+
+  buildAtmosphereBeams() {
+    this.atmoBeams = [];
+    const configs = [
+      { x: 0, y: 4.8, z: -4.2, rotZ: 0, rotX: 0.16, rTop: 1.0, rBot: 4.2, h: 13.5, seed: 0.1 },
+      { x: -3.9, y: 4.6, z: -5.4, rotZ: 0.28, rotX: 0.14, rTop: 0.85, rBot: 3.4, h: 13.0, seed: 0.48 },
+      { x: 3.9, y: 4.6, z: -5.4, rotZ: -0.28, rotX: 0.14, rTop: 0.85, rBot: 3.4, h: 13.0, seed: 0.82 },
+    ];
+    configs.forEach((cfg) => {
+      const geo = new THREE.CylinderGeometry(cfg.rTop, cfg.rBot, cfg.h, 24, 1, true);
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: this.accentColor.clone() },
+          uTime: { value: 0 },
+          uIntensity: { value: this.atmoBeamCurrent },
+          uSeed: { value: cfg.seed },
+        },
+        vertexShader: ATMO_BEAM_VERTEX,
+        fragmentShader: ATMO_BEAM_FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        fog: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(cfg.x, cfg.y, cfg.z);
+      mesh.rotation.set(cfg.rotX, 0, cfg.rotZ);
+      this.scene.add(mesh);
+      this.atmoBeams.push({ mesh, mat, baseRotZ: cfg.rotZ, seed: cfg.seed });
+    });
+  }
+
+  buildAtmosphereMotes(dpr) {
+    const count = this.q.mobile ? 48 : 96;
+    const pos = new Float32Array(count * 3);
+    const seeds = new Float32Array(count);
+    const speeds = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 3.4 + Math.random() * 10.5;
+      pos[i * 3] = Math.cos(ang) * rad;
+      pos[i * 3 + 1] = -0.6 + Math.random() * 6.4;
+      pos[i * 3 + 2] = Math.sin(ang) * rad;
+      seeds[i] = Math.random();
+      speeds[i] = 0.28 + Math.random() * 0.52;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
+    geo.setAttribute('aSpeed', new THREE.BufferAttribute(speeds, 1));
+    this.atmoMoteMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: dpr },
+        uRms: { value: 0 },
+        uAccent: { value: this.accentColor.clone() },
+        uTint: { value: this.atmoHemiSkyTarget.clone() },
+      },
+      vertexShader: ATMO_MOTE_VERTEX,
+      fragmentShader: ATMO_MOTE_FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.atmoMotes = new THREE.Points(geo, this.atmoMoteMat);
+    this.scene.add(this.atmoMotes);
+  }
+
   buildLights() {
-    this.ambient = new THREE.HemisphereLight(0xdce6f5, 0x0b0e16, 0.95);
+    this.ambient = new THREE.HemisphereLight(
+      this.atmoHemiSkyTarget.getHex(),
+      this.atmoHemiGroundTarget.getHex(),
+      0.95
+    );
     this.scene.add(this.ambient);
 
     this.keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
@@ -615,7 +1070,7 @@ export class CymaticAudioScene {
   }
 
   buildInnerChladniEye(dpr) {
-    const count = 2200;
+    const count = this.q.mobile ? 1200 : 2200;
     const positions = new Float32Array(count * 3);
     const phases = new Float32Array(count);
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
@@ -740,7 +1195,7 @@ export class CymaticAudioScene {
   }
 
   buildJumpingSkyParticles(dpr) {
-    const count = 260;
+    const count = this.q.mobile ? 140 : 260;
     const pos = new Float32Array(count * 3);
     const seeds = new Float32Array(count);
     const bands = new Float32Array(count);
@@ -976,7 +1431,10 @@ export class CymaticAudioScene {
         if (this.pinchDist > 0) {
           const delta = this.pinchDist - dist;
           this.sphDesired.radius = Math.max(6.2, Math.min(15.2, this.sphDesired.radius + delta * 0.025));
+          this.camAnchor.radius = this.sphDesired.radius;
         }
+        this.camMotionT = 0;
+        this.userOrbitPause = 3.2;
         this.pinchDist = dist;
         this.dragMoved = true;
         return;
@@ -989,6 +1447,10 @@ export class CymaticAudioScene {
 
       this.sphDesired.theta -= dx * 0.0065;
       this.sphDesired.phi = Math.max(0.12, Math.min(1.48, this.sphDesired.phi - dy * 0.0055));
+      this.camAnchor.theta = this.sphDesired.theta;
+      this.camAnchor.phi = this.sphDesired.phi;
+      this.camMotionT = 0;
+      this.userOrbitPause = 3.2;
       this.dragStart.x = e.clientX;
       this.dragStart.y = e.clientY;
     };
@@ -1023,6 +1485,9 @@ export class CymaticAudioScene {
     this.onWheel = (e) => {
       e.preventDefault();
       this.sphDesired.radius = Math.max(6.2, Math.min(15.2, this.sphDesired.radius + e.deltaY * 0.006));
+      this.camAnchor.radius = this.sphDesired.radius;
+      this.camMotionT = 0;
+      this.userOrbitPause = 2.6;
     };
 
     this.onResize = () => this.resize();
@@ -1052,6 +1517,8 @@ export class CymaticAudioScene {
     if (this.moireOuterMat) this.moireOuterMat.uniforms.uAccent.value.copy(this.accentColor);
     if (this.eyeMat) this.eyeMat.uniforms.uAccent.value.copy(this.accentColor);
     if (this.skyMat) this.skyMat.uniforms.uAccent.value.copy(this.accentColor);
+    if (this.atmoDomeMat) this.atmoDomeMat.uniforms.uAccent.value.copy(this.accentColor);
+    if (this.atmoMoteMat) this.atmoMoteMat.uniforms.uAccent.value.copy(this.accentColor);
     if (this.stageUniforms) this.stageUniforms.uAccent.value.copy(this.accentColor);
     if (this.polarMat) this.polarMat.color.copy(this.accentColor);
     if (this.rimLight) this.rimLight.color.copy(this.accentColor);
@@ -1076,6 +1543,13 @@ export class CymaticAudioScene {
     this.sphDesired.radius = cam.radius;
     this.sphDesired.theta = cam.theta;
     this.sphDesired.phi = cam.phi;
+    this.camAnchor.radius = cam.radius;
+    this.camAnchor.theta = cam.theta;
+    this.camAnchor.phi = cam.phi;
+    this.userOrbitPause = 0;
+    this.camMotionT = 0;
+    this.dynamicShotIdx = 0;
+    this.dynamicShotTimer = 0;
     this.fovDesired = cam.fov;
     this.camDesiredTarget.set(...cam.target);
   }
@@ -1087,6 +1561,18 @@ export class CymaticAudioScene {
     this.activeModelIdx = idx;
     this.modeWeightsTarget.set(...MODE_VECTORS[modeId]);
     this.beatVel += 4.2;
+  }
+
+  setAtmosphere(atmoId) {
+    const preset = ATMO_BY_ID[atmoId];
+    if (!preset) return;
+    this.atmosphereId = preset.id;
+    this.atmoWeightsTarget.set(...preset.weights);
+    this.atmoFogTarget.setHex(preset.fogHex);
+    this.atmoHemiSkyTarget.setHex(preset.hemiSky);
+    this.atmoHemiGroundTarget.setHex(preset.hemiGround);
+    this.atmoFogDensityTarget = preset.fogDensity;
+    this.atmoBeamTarget = preset.beamStrength;
   }
 
   setCinematicMode(enabled) {
@@ -1110,10 +1596,43 @@ export class CymaticAudioScene {
     this.getWave = fn;
   }
 
-  triggerPulse(strength = 0.85, modePair = null, origin = [0, 0], kind = 'kick') {
+  setAudioClockGetter(fn) {
+    this.getAudioClock = fn;
+  }
+
+  // Programa un pulso visual sincronizado al reloj de hardware de Web Audio (latencia cero)
+  schedulePulse(audioTime, strength = 0.85, modePair = null, origin = [0, 0], kind = 'kick', onFire = null) {
+    this.scheduledPulses.push({ audioTime, strength, modePair, origin, kind, onFire });
+    if (this.scheduledPulses.length > 96) this.scheduledPulses.shift();
+  }
+
+  clearScheduledPulses() {
+    this.scheduledPulses.length = 0;
+  }
+
+  flushScheduledPulses() {
+    if (!this.scheduledPulses.length || !this.getAudioClock) return;
+    const clock = this.getAudioClock();
+    if (!clock || !Number.isFinite(clock.now)) return;
+    // Compensa outputLatency real (acotado a 60 ms para evitar drivers ruidosos) y adelanta ~8 ms de vsync
+    const outLat = Math.min(0.06, Math.max(0, Number(clock.outputLatency) || 0));
+    const triggerHorizon = clock.now - outLat + 0.008;
+    for (let i = this.scheduledPulses.length - 1; i >= 0; i--) {
+      const ev = this.scheduledPulses[i];
+      if (ev.audioTime <= triggerHorizon) {
+        this.scheduledPulses.splice(i, 1);
+        if (ev.kind) {
+          this.triggerPulse(ev.strength, ev.modePair, ev.origin, ev.kind, true);
+        }
+        ev.onFire?.();
+      }
+    }
+  }
+
+  triggerPulse(strength = 0.85, modePair = null, origin = [0, 0], kind = 'kick', force = false) {
     const now = performance.now();
-    const minGap = kind === 'hat' ? 75 : kind === 'snare' ? 105 : 130;
-    if (now - (this.lastPulseMs[kind] || 0) < minGap) return;
+    const minGap = kind === 'hat' ? 55 : kind === 'snare' ? 85 : 105;
+    if (!force && now - (this.lastPulseMs[kind] || 0) < minGap) return;
     this.lastPulseMs[kind] = now;
 
     const amp = Math.min(0.95, Math.max(0.24, strength));
@@ -1127,22 +1646,23 @@ export class CymaticAudioScene {
       radius: startR,
       maxRadius: kind === 'kick' && startR > 3.65 ? 7.8 : zoneMaxR,
       strength: amp,
-      speed: kind === 'hat' ? 4.9 : kind === 'snare' ? 4.6 : 4.2,
+      speed: kind === 'hat' ? 5.1 : kind === 'snare' ? 4.8 : 4.4,
       kind,
     });
-    if (this.pulses.length > 10) this.pulses.shift();
+    if (this.pulses.length > 12) this.pulses.shift();
 
     if (kind === 'hat') {
       // Solo afecta ondas externas de agudos (nunca la figura central)
-      this.hatSpark = Math.min(0.95, Math.max(this.hatSpark, amp * 0.82));
+      this.hatSpark = Math.min(0.95, Math.max(this.hatSpark, amp * 0.85));
     } else if (kind === 'snare') {
       // Solo afecta ondas intermedias de medios/tambor (nunca la figura central)
-      this.snarePunch = Math.min(0.9, Math.max(this.snarePunch, amp * 0.75));
+      this.snarePunch = Math.min(0.92, Math.max(this.snarePunch, amp * 0.78));
     } else {
-      // Solo bombo / bajo impulsa la figura central y las ondas internas de graves
-      this.beatJump = Math.min(0.72, Math.max(this.beatJump, amp * 0.58));
-      this.beatVel = Math.min(2.4, Math.max(this.beatVel, amp * 1.4));
+      // Solo bombo / bajo impulsa la figura central, las ondas internas y un micro-empuje sutil de cámara
+      this.beatJump = Math.min(0.75, Math.max(this.beatJump, amp * 0.62));
+      this.beatVel = Math.min(2.6, Math.max(this.beatVel, amp * 1.5));
       this.torqueVel = Math.min(1.5, this.torqueVel + amp * 0.45);
+      this.camPunch = Math.min(0.28, Math.max(this.camPunch, amp * 0.16));
     }
 
     if (Array.isArray(modePair) && modePair.length === 2) {
@@ -1150,8 +1670,89 @@ export class CymaticAudioScene {
     }
   }
 
+  updateCameraChoreography(dt, react) {
+    if (this.reducedMotion || this.dragging) return;
+    if (this.userOrbitPause > 0) {
+      this.userOrbitPause = Math.max(0, this.userOrbitPause - dt);
+      return;
+    }
+
+    this.camMotionT += dt;
+    const mt = this.camMotionT;
+    const musicFlow = 1 + this.bands.mid * 0.35 * react + this.bands.bass * 0.25 * react;
+    const cineBoost = this.cineMode ? 1.35 : 1.0;
+
+    if (this.cameraMode === 'isometric') {
+      // Rotación suave + vaivén orgánico en elevación y respiración de zoom (sin saltos al retomar)
+      this.camAnchor.theta += dt * 0.095 * musicFlow * cineBoost;
+      this.sphDesired.theta = this.camAnchor.theta;
+      this.sphDesired.phi = THREE.MathUtils.clamp(
+        this.camAnchor.phi + Math.sin(mt * 0.42) * 0.065 + Math.sin(mt * 0.21) * 0.03,
+        0.35,
+        1.38
+      );
+      this.sphDesired.radius = THREE.MathUtils.clamp(
+        this.camAnchor.radius + Math.sin(mt * 0.31) * 0.36,
+        6.8,
+        14.8
+      );
+    } else if (this.cameraMode === 'zenith') {
+      // Giro hipnótico tipo caleidoscopio desde arriba con leve respiración de altura
+      this.camAnchor.theta += dt * 0.15 * musicFlow * cineBoost;
+      this.sphDesired.theta = this.camAnchor.theta;
+      this.sphDesired.phi = THREE.MathUtils.clamp(this.camAnchor.phi + Math.sin(mt * 0.35) * 0.04, 0.12, 0.45);
+      this.sphDesired.radius = THREE.MathUtils.clamp(
+        this.camAnchor.radius + Math.sin(mt * 0.28) * 0.45,
+        8.5,
+        15.0
+      );
+    } else if (this.cameraMode === 'low') {
+      // Barrido rasante estilo Steadicam sobre el horizonte de ondas
+      this.sphDesired.theta = this.camAnchor.theta + Math.sin(mt * 0.26) * 0.68;
+      this.sphDesired.phi = THREE.MathUtils.clamp(
+        this.camAnchor.phi + Math.sin(mt * 0.52) * 0.048,
+        1.14,
+        1.42
+      );
+      this.sphDesired.radius = THREE.MathUtils.clamp(
+        this.camAnchor.radius + Math.sin(mt * 0.34) * 0.38,
+        7.4,
+        13.2
+      );
+    } else if (this.cameraMode === 'orbital') {
+      // Órbita 360° continua con grúa vertical sinusoidal anclada al ángulo actual
+      this.camAnchor.theta += dt * 0.23 * musicFlow * cineBoost;
+      this.sphDesired.theta = this.camAnchor.theta;
+      this.sphDesired.phi = THREE.MathUtils.clamp(
+        this.camAnchor.phi + Math.sin(mt * 0.28) * 0.24,
+        0.52,
+        1.34
+      );
+      this.sphDesired.radius = THREE.MathUtils.clamp(
+        this.camAnchor.radius + Math.sin(mt * 0.24) * 0.68,
+        7.6,
+        13.8
+      );
+    } else if (this.cameraMode === 'dynamic') {
+      // Director cinematográfico autónomo: alterna planos fluidos cada ~7.5 s
+      this.dynamicShotTimer += dt * (0.9 + this.bands.rms * 0.35 * react);
+      if (this.dynamicShotTimer >= 7.5) {
+        this.dynamicShotTimer = 0;
+        this.dynamicShotIdx = (this.dynamicShotIdx + 1) % DYNAMIC_SHOTS.length;
+      }
+      const shot = DYNAMIC_SHOTS[this.dynamicShotIdx];
+      this.camAnchor.theta += dt * shot.spin * musicFlow * cineBoost;
+      this.sphDesired.theta = this.camAnchor.theta;
+      const blend = Math.min(1, dt * 1.15);
+      this.sphDesired.phi += (shot.phi + Math.sin(mt * 0.45) * 0.04 - this.sphDesired.phi) * blend;
+      this.sphDesired.radius += (shot.radius + Math.sin(mt * 0.38) * 0.3 - this.sphDesired.radius) * blend;
+      this.fovDesired += (shot.fov - this.fovDesired) * blend;
+      this.camDesiredTarget.y += (shot.targetY - this.camDesiredTarget.y) * blend;
+    }
+  }
+
   applySphericalCamera(immediate = false) {
-    const k = immediate ? 1 : 0.08;
+    const k = immediate ? 1 : 0.075;
     this.sph.radius += (this.sphDesired.radius - this.sph.radius) * k;
     this.sph.theta += (this.sphDesired.theta - this.sph.theta) * k;
     this.sph.phi += (this.sphDesired.phi - this.sph.phi) * k;
@@ -1163,7 +1764,7 @@ export class CymaticAudioScene {
       this.camera.updateProjectionMatrix();
     }
 
-    const r = Math.max(5.8, this.sph.radius * this.portraitRadiusScale);
+    const r = Math.max(5.8, (this.sph.radius - this.camPunch * this.reactivity) * this.portraitRadiusScale);
     const sinPhi = Math.sin(this.sph.phi);
     // Compensa el dock inferior cuando no está en Modo Cine para que figura + ondas queden centradas en el espacio libre
     const dockShiftY = this.cineMode ? 0 : -0.16;
@@ -1213,8 +1814,7 @@ export class CymaticAudioScene {
             ? mid
             : treble;
       const prevL = this.ringLevels[r];
-      const envRate = rawBand > prevL ? 0.88 : 0.13;
-      const ringE = prevL + (rawBand - prevL) * envRate;
+      const ringE = rawBand > prevL ? rawBand : prevL + (rawBand - prevL) * 0.14;
       this.ringLevels[r] = ringE;
 
       const bandEnergy = Math.min(1.0, ringE * react);
@@ -1338,7 +1938,7 @@ export class CymaticAudioScene {
     for (let l = 0; l < 3; l++) {
       const rawL = bassLayers ? bassLayers[l] : bass;
       const prev = this.bassLayerLevels[l];
-      this.bassLayerLevels[l] = prev + (rawL - prev) * (rawL > prev ? 0.9 : 0.13);
+      this.bassLayerLevels[l] = rawL > prev ? rawL : prev + (rawL - prev) * 0.14;
     }
 
     const pulseScale = 1.0 + bassDrive * 0.055 + kickBoost * 0.05;
@@ -1455,11 +2055,18 @@ export class CymaticAudioScene {
   animate = () => {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.animate);
+    if (document.hidden || this.contextLost) {
+      this.lastTime = performance.now();
+      return;
+    }
 
     const now = performance.now();
     const dt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
     this.t += dt;
+
+    // Disparar pulsos programados al reloj exacto de Web Audio antes del cálculo visual (latencia 0 ms)
+    this.flushScheduledPulses();
 
     const tel = this.getTelemetry ? this.getTelemetry(now) : null;
     const rawWave = this.getWave ? this.getWave() : null;
@@ -1506,20 +2113,19 @@ export class CymaticAudioScene {
     this.camPunch *= Math.pow(0.08, dt);
     this.snareWavePhase += dt * (3.6 + this.snarePunch * 6.0);
 
-    // Envolvente de latencia cero: ataque instantáneo (0.88) + caída fluida (0.12)
-    const smoothBand = (cur, raw, attack = 0.88, release = 0.12) => {
+    // Envolvente de latencia cero: ataque instantáneo (1.0 en frame 0) + caída fluida
+    const smoothBand = (cur, raw, release = 0.13) => {
       const comp = Math.tanh((raw || 0) * 1.12);
-      const rate = comp > cur ? attack : release;
-      return cur + (comp - cur) * rate;
+      return comp > cur ? comp : cur + (comp - cur) * release;
     };
 
-    this.bands.subBass = smoothBand(this.bands.subBass, rawSub, 0.92, 0.13);
-    this.bands.bass = smoothBand(this.bands.bass, rawBass, 0.9, 0.13);
-    this.bands.lowMid = smoothBand(this.bands.lowMid, rawLowMid, 0.86, 0.12);
-    this.bands.mid = smoothBand(this.bands.mid, rawMid, 0.88, 0.12);
-    this.bands.highMid = smoothBand(this.bands.highMid, rawHighMid, 0.88, 0.13);
-    this.bands.treble = smoothBand(this.bands.treble, rawTreble, 0.9, 0.14);
-    this.bands.rms = smoothBand(this.bands.rms, rawRms, 0.85, 0.12);
+    this.bands.subBass = smoothBand(this.bands.subBass, rawSub, 0.14);
+    this.bands.bass = smoothBand(this.bands.bass, rawBass, 0.14);
+    this.bands.lowMid = smoothBand(this.bands.lowMid, rawLowMid, 0.13);
+    this.bands.mid = smoothBand(this.bands.mid, rawMid, 0.13);
+    this.bands.highMid = smoothBand(this.bands.highMid, rawHighMid, 0.14);
+    this.bands.treble = smoothBand(this.bands.treble, rawTreble, 0.15);
+    this.bands.rms = smoothBand(this.bands.rms, rawRms, 0.13);
     this.bands.centroid = tel?.centroid ?? this.bands.centroid;
 
     // Evolución armónica gradual de patrones Chladni con la música
@@ -1540,10 +2146,22 @@ export class CymaticAudioScene {
     this.currentM += (this.targetM - this.currentM) * Math.min(1, dt * 1.2);
     this.modeWeights.lerp(this.modeWeightsTarget, Math.min(1, dt * 3.0));
 
-    if ((this.cineMode || this.cameraMode === 'orbital') && !this.dragging && !this.reducedMotion) {
-      this.sphDesired.theta += dt * (this.cineMode ? 0.15 : 0.1 + this.bands.mid * 0.04 * react);
+    // Crossfade suave entre las 4 atmósferas (cúpula, niebla, luces y haces volumétricos)
+    const atmoK = Math.min(1, dt * 2.4);
+    this.atmoWeights.lerp(this.atmoWeightsTarget, atmoK);
+    this.atmoBeamCurrent += (this.atmoBeamTarget - this.atmoBeamCurrent) * atmoK;
+    if (this.scene?.background) this.scene.background.lerp(this.atmoFogTarget, atmoK);
+    if (this.scene?.fog) {
+      this.scene.fog.color.lerp(this.atmoFogTarget, atmoK);
+      const targetDens = Math.max(0.008, this.atmoFogDensityTarget - this.portraitT * 0.005);
+      this.scene.fog.density += (targetDens - this.scene.fog.density) * atmoK;
+    }
+    if (this.ambient) {
+      this.ambient.color.lerp(this.atmoHemiSkyTarget, atmoK);
+      this.ambient.groundColor.lerp(this.atmoHemiGroundTarget, atmoK);
     }
 
+    this.updateCameraChoreography(dt, react);
     this.applySphericalCamera();
     this.updateConcentricWaves(tel, dt);
     this.updateFinalModels(tel, dt);
@@ -1576,6 +2194,39 @@ export class CymaticAudioScene {
       this.skyParticles.rotation.y += dt * (0.035 + this.bands.mid * 0.05 * react);
     }
 
+    if (this.atmoDomeMat) {
+      const du = this.atmoDomeMat.uniforms;
+      du.uTime.value = this.reducedMotion ? 0 : this.t;
+      du.uBass.value = this.bands.bass * react;
+      du.uMid.value = this.bands.mid * react;
+      du.uTreble.value = this.bands.treble * react;
+      du.uBeatJump.value = kickU;
+      du.uSnare.value = snareU;
+    }
+
+    if (this.atmoBeams?.length) {
+      this.tmpBeamColor.copy(this.accentColor).lerp(this.atmoHemiSkyTarget, 0.35);
+      const beamDrive = this.atmoBeamCurrent * (0.85 + this.bands.bass * 0.55 * react + kickU * 0.45);
+      for (let i = 0; i < this.atmoBeams.length; i++) {
+        const b = this.atmoBeams[i];
+        b.mat.uniforms.uColor.value.copy(this.tmpBeamColor);
+        b.mat.uniforms.uTime.value = this.reducedMotion ? 0 : this.t;
+        b.mat.uniforms.uIntensity.value = beamDrive;
+        if (!this.reducedMotion) {
+          b.mesh.rotation.z = b.baseRotZ + Math.sin(this.t * 0.24 + b.seed * 6.28) * 0.045;
+        }
+      }
+    }
+
+    if (this.atmoMoteMat) {
+      this.atmoMoteMat.uniforms.uTime.value = this.reducedMotion ? 0 : this.t;
+      this.atmoMoteMat.uniforms.uRms.value = this.bands.rms * react;
+      this.atmoMoteMat.uniforms.uTint.value.lerp(this.atmoHemiSkyTarget, atmoK);
+      if (!this.reducedMotion) {
+        this.atmoMotes.rotation.y -= dt * (0.018 + this.bands.treble * 0.03 * react);
+      }
+    }
+
     if (this.stageUniforms) {
       this.stageUniforms.uBass.value = this.bands.bass * react;
       this.stageUniforms.uRms.value = this.bands.bass * react;
@@ -1597,7 +2248,7 @@ export class CymaticAudioScene {
         const rawVal = bins ? bins[b0] * (1 - frac) + bins[b1] * frac : 0;
 
         const cur = this.polarSmoothed[i];
-        this.polarSmoothed[i] = cur + (rawVal - cur) * (rawVal > cur ? 0.85 : 0.14);
+        this.polarSmoothed[i] = rawVal > cur ? rawVal : cur + (rawVal - cur) * 0.14;
       }
       // Suavizado circular de 5 puntos para curvas sedosas sin picos quebrados
       for (let i = 0; i <= this.polarSegs; i++) {
@@ -1635,6 +2286,8 @@ export class CymaticAudioScene {
     if (dom) {
       dom.removeEventListener('pointerdown', this.onPointerDown);
       dom.removeEventListener('wheel', this.onWheel);
+      dom.removeEventListener('webglcontextlost', this.onContextLost);
+      dom.removeEventListener('webglcontextrestored', this.onContextRestored);
     }
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
@@ -1649,6 +2302,7 @@ export class CymaticAudioScene {
       }
     });
     this.renderer?.dispose();
+    this.renderer?.forceContextLoss?.();
     if (dom?.parentNode) dom.parentNode.removeChild(dom);
   }
 }

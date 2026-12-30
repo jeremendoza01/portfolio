@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { audioRig } from '../audio/audioRig';
 import { prefersReducedMotion } from '../lib/motion';
+import { loadP5 } from '../lib/p5Loader';
 
 const SKETCH_MODES = [
   { id: 'strings', label: 'Cuerdas', hint: 'pasá el mouse o hacé click para rasguear' },
@@ -97,17 +98,27 @@ export default function P5SoundCanvas({ accentHex = '#c8ff2e', onToast }) {
       })).map((pt) => ({ ...pt, px: pt.x, py: pt.y }));
     };
 
+    const syncP5Loop = () => {
+      const inst = p5Ref.current;
+      if (!inst) return;
+      if (visibleRef.current && !pausedRef.current && !reduced && !document.hidden) {
+        inst.loop();
+      } else {
+        inst.noLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', syncP5Loop);
     const strumAll = (withAudio = false) => {
       strings.forEach((s, i) => {
         s.amp = Math.max(s.amp, 20 + (strings.length - i) * 2.2);
         s.phase = i * 0.45;
         s.pluckX = 0.25 + (i / strings.length) * 0.5;
       });
-      if (withAudio && audioRig.enabled) {
+      if (withAudio) {
+        if (!audioRig.enabled) audioRig.setEnabled(true);
+        audioRig.ensure();
         const chordName = audioRig.strumAcousticChord();
         onToast?.(`p5.js · acorde ${chordName} 🎸`);
-      } else if (withAudio) {
-        onToast?.('activá el sonido arriba para escuchar las cuerdas 🔊');
       }
     };
 
@@ -135,10 +146,10 @@ export default function P5SoundCanvas({ accentHex = '#c8ff2e', onToast }) {
       loadIo?.disconnect();
       loadIo = null;
 
-      import('p5').then((mod) => {
-      if (cancelled || !mountRef.current) return;
-      const P5 = mod.default || mod;
-      mount.innerHTML = '';
+      loadP5()
+        .then((P5) => {
+          if (cancelled || !mountRef.current) return;
+          mount.innerHTML = '';
 
       const sketch = (p) => {
         let prevMY = -1;
@@ -406,16 +417,11 @@ export default function P5SoundCanvas({ accentHex = '#c8ff2e', onToast }) {
       instance = new P5(sketch, mount);
       p5Ref.current = instance;
 
-      // Pausar automáticamente cuando sale del viewport (0% CPU en reposo)
+      // Pausar automáticamente cuando sale del viewport o se oculta la pestaña (0% CPU en reposo)
       visIo = new IntersectionObserver(
         ([entry]) => {
-          visibleRef.current = entry.isIntersecting;
-          if (!p5Ref.current) return;
-          if (entry.isIntersecting && !pausedRef.current && !reduced) {
-            p5Ref.current.loop();
-          } else {
-            p5Ref.current.noLoop();
-          }
+          visibleRef.current = Boolean(entry?.isIntersecting);
+          syncP5Loop();
         },
         { threshold: 0.08 }
       );
@@ -432,6 +438,9 @@ export default function P5SoundCanvas({ accentHex = '#c8ff2e', onToast }) {
         });
         ro.observe(mount);
       }
+      })
+      .catch(() => {
+        started = false;
       });
     };
 
@@ -450,6 +459,7 @@ export default function P5SoundCanvas({ accentHex = '#c8ff2e', onToast }) {
 
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', syncP5Loop);
       ro?.disconnect();
       visIo?.disconnect();
       loadIo?.disconnect();
@@ -526,11 +536,11 @@ export default function P5SoundCanvas({ accentHex = '#c8ff2e', onToast }) {
         </div>
       </div>
 
-      {/* Lienzo p5.js */}
+      {/* Lienzo p5.js (touch-pan-y evita trabar el scroll vertical en móvil) */}
       <div
         ref={mountRef}
         data-cursor={mode === 'strings' ? 'rasguear' : 'interacción'}
-        className="relative h-[220px] w-full overflow-hidden sm:h-[260px]"
+        className="relative h-[220px] w-full touch-pan-y overflow-hidden sm:h-[260px]"
       />
     </div>
   );

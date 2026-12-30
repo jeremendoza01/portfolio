@@ -1,4 +1,9 @@
+import { useEffect, useRef, useState } from 'react';
 import { SECTIONS } from '../data/portfolioData';
+import { audioRig } from '../audio/audioRig';
+import MorphTrackEmblem from './anime/MorphTrackEmblem';
+import LottieFigure from './lottie/LottieFigure';
+import signalEq from '../assets/lottie/signal-eq.json';
 
 export default function Topbar({
   activeIdx,
@@ -11,6 +16,40 @@ export default function Topbar({
   onOpenAudioLab,
 }) {
   const current = SECTIONS[activeIdx] || SECTIONS[0];
+  const soundLottieRef = useRef(null);
+  const soundInitRef = useRef(false);
+  const [audioSpeed, setAudioSpeed] = useState(1.05);
+
+  // Ajusta la velocidad del ecualizador Lottie según la actividad de audioRig
+  useEffect(
+    () =>
+      audioRig.subscribe(({ sysActive, micActive, trackPlaying }) => {
+        setAudioSpeed(sysActive || micActive || trackPlaying ? 1.45 : 1.05);
+      }),
+    []
+  );
+
+  // Transición limpia por segmentos entre estado silenciado (0) y ecualizador activo (24–84)
+  useEffect(() => {
+    if (!soundInitRef.current) {
+      soundInitRef.current = true;
+      return;
+    }
+    const inst = soundLottieRef.current;
+    if (!inst) return;
+    inst.setDirection(1);
+    if (soundEnabled) {
+      inst.playSegments(
+        [
+          [0, 24],
+          [24, 84],
+        ],
+        true
+      );
+    } else {
+      inst.playSegments([24, 0], true);
+    }
+  }, [soundEnabled]);
 
   return (
     <>
@@ -22,17 +61,7 @@ export default function Topbar({
         }`}
       >
         <a href="#inicio" className="group flex items-center gap-2.5 lg:justify-self-start" data-cursor="inicio" aria-label="Inicio">
-          <svg
-            viewBox="0 0 48 48"
-            className="h-[38px] w-[38px] transition-transform duration-700 group-hover:rotate-[360deg]"
-            aria-hidden="true"
-          >
-            <circle cx="24" cy="24" r="21" fill="none" stroke="var(--acc)" strokeWidth="2" />
-            <circle cx="24" cy="24" r="17" fill="none" stroke="var(--acc)" strokeWidth="1" opacity="0.6" />
-            <text x="24" y="29.5" textAnchor="middle" fill="var(--acc)" className="font-mono text-[14px] font-bold">
-              JM
-            </text>
-          </svg>
+          <MorphTrackEmblem activeIdx={activeIdx} />
           <span className="hidden font-mono text-[15px] font-bold sm:inline">
             jere<span style={{ color: 'var(--acc)' }}>.</span>dev
           </span>
@@ -70,7 +99,16 @@ export default function Topbar({
             data-cursor="audio lab"
             className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1.5 font-mono text-[10.5px] font-medium text-[#ecebe6] transition-colors hover:border-[var(--acc)] hover:text-[var(--acc)] sm:px-3 sm:text-[11px]"
           >
-            <i className="bx bx-equalizer text-sm" style={{ color: 'var(--acc)' }} />
+            <LottieFigure
+              animationData={signalEq}
+              segments={[24, 84]}
+              loop
+              autoplay={soundEnabled}
+              playOnHover={!soundEnabled}
+              speed={soundEnabled ? audioSpeed : 1}
+              staticFrame={40}
+              className="h-[16px] w-[16px]"
+            />
             <span>Audio Lab</span>
           </button>
           <span className="mr-1 hidden items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 font-mono text-[11px] text-[#8d8d97] 2xl:inline-flex">
@@ -87,10 +125,20 @@ export default function Topbar({
             style={
               soundEnabled
                 ? { background: 'var(--acc)', color: '#000', borderColor: 'var(--acc)' }
-                : { borderColor: 'var(--line)' }
+                : { borderColor: 'var(--line)', color: '#ecebe6' }
             }
           >
-            <i className={`bx ${soundEnabled ? 'bx-volume-full' : 'bx-volume-mute'}`} />
+            <LottieFigure
+              ref={soundLottieRef}
+              animationData={signalEq}
+              loop={soundEnabled}
+              autoplay={soundEnabled}
+              segments={soundEnabled ? [24, 84] : null}
+              speed={audioSpeed}
+              staticFrame={soundEnabled ? 46 : 0}
+              inheritColor
+              className="h-[20px] w-[20px]"
+            />
           </button>
           <button
             type="button"

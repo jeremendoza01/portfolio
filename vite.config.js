@@ -5,15 +5,21 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: [
+      { find: /^lottie-web$/, replacement: 'lottie-web/build/player/lottie_light' },
+    ],
+  },
   build: {
     chunkSizeWarningLimit: 650,
     rollupOptions: {
       output: {
-        // Solo forzamos `three` y `motion`; dejamos que `import('p5')` se divida naturalmente
-        // para que Rollup no meta helpers compartidos dentro del chunk de p5 (~1.2 MB).
+        // Separamos `three`, `motion` y `anime`; `lottie-web` (lottie_light) y `p5Bundle` (p5 2D modular)
+        // se cargan dinámicamente en chunks propios sin inflar el bundle inicial.
         manualChunks: {
           three: ['three'],
           motion: ['gsap', 'lenis', 'aos'],
+          anime: ['animejs'],
         },
       },
     },

@@ -26,9 +26,9 @@ export const STUDIO_HOTSPOTS = [
     sub: 'Abrir laboratorio sónico 3D',
     pin: true,
     primary: true,
-    anchor: new THREE.Vector3(2.38, 2.38, -1.78),
-    focusPos: new THREE.Vector3(1.95, 1.55, 1.2),
-    focusLook: new THREE.Vector3(2.42, 1.45, -1.85),
+    anchor: new THREE.Vector3(2.2, 1.24, -0.94),
+    focusPos: new THREE.Vector3(1.82, 1.12, 0.92),
+    focusLook: new THREE.Vector3(2.22, 0.68, -1.04),
   },
   {
     id: 'music',
@@ -178,6 +178,7 @@ export class StudioRoomScene {
     this.width = container.clientWidth || window.innerWidth;
     this.height = container.clientHeight || window.innerHeight;
     this.disposed = false;
+    this.contextLost = false;
     this.visible = true;
     this.hoveredId = null;
     this.hoveredLabel = '';
@@ -205,10 +206,24 @@ export class StudioRoomScene {
     this.renderer.setPixelRatio(this.q.dpr);
     this.renderer.setSize(this.width, this.height);
     this.renderer.shadowMap.enabled = this.q.shadows;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     container.appendChild(this.renderer.domElement);
+
+    this.onContextLost = (e) => {
+      if (this.disposed) return;
+      e.preventDefault();
+      this.contextLost = true;
+    };
+    this.onContextRestored = () => {
+      if (this.disposed) return;
+      this.contextLost = false;
+      this.timer.reset();
+      this.resize();
+    };
+    this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost, false);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestored, false);
 
     this.pointerNDC = new THREE.Vector2(0, 0);
     this.pointerInside = false;
@@ -331,10 +346,10 @@ export class StudioRoomScene {
     this.turntableLight.position.set(1.45, 1.0, -1.35);
     this.scene.add(this.turntableLight);
 
-    // Foco cálido de galería iluminando las dos guitarras reales colgadas en la pared
-    this.guitarWallLight = new THREE.SpotLight(0xffe6c7, 5.2, 5.5, Math.PI * 0.36, 0.7, 1.4);
-    this.guitarWallLight.position.set(2.38, 2.95, -0.55);
-    this.guitarWallLight.target.position.set(2.42, 1.55, -1.9);
+    // Foco cálido de estudio iluminando la Acústica en la pared y la Stratocaster en su soporte junto al ampli
+    this.guitarWallLight = new THREE.SpotLight(0xffe7c8, 6.2, 6.5, Math.PI * 0.44, 0.65, 1.35);
+    this.guitarWallLight.position.set(2.12, 2.95, 0.28);
+    this.guitarWallLight.target.position.set(2.24, 1.12, -1.35);
     this.scene.add(this.guitarWallLight, this.guitarWallLight.target);
   }
 
@@ -1150,22 +1165,47 @@ export class StudioRoomScene {
     this.registerPickable(amp, 'audio');
   }
 
-  // ── Guitarras reales colgadas en la pared (luthier 3D detallado) ───────────
+  // ── Guitarras reales con perspectiva 3/4 de estudio (Strat en soporte A-Frame + Acústica colgada) ──
   buildGuitars() {
-    // 1. Eléctrica Zaion Stratocaster 3-Tone Sunburst colgada en soporte de pared
-    const electric = buildElectricStratGuitar({ withWallHanger: true });
-    electric.position.set(2.14, 1.52, -1.91);
+    // 1. Fender Stratocaster 3-Tone Sunburst (diapasón de arce) en soporte A-Frame junto al ampli
+    //    Acercada en plano medio-frontal y girada hacia el espectador para lucir contorno, pala 70s y acabado
+    const electric = buildElectricStratGuitar({ mount: 'stand' });
+    electric.position.set(1.95, 0, -0.84);
+    electric.rotation.y = -0.22;
+    electric.scale.setScalar(1.06);
     electric.traverse((o) => (o.castShadow = this.q.shadows));
     this.staticGroup.add(electric);
-    this.registerPickable(electric, 'audio', 'Eléctrica Zaion Strat · abrir Audio Lab');
+    this.registerPickable(electric, 'audio', 'Fender Stratocaster Sunburst · abrir Audio Lab');
 
-    // 2. Acústica Cutaway Roja colgada al lado en soporte de pared (se balancea al tocarla)
-    const acoustic = buildRedAcousticGuitar({ withWallHanger: true });
-    acoustic.position.set(2.68, 1.5, -1.89);
+    // Cable de instrumento curvo conectando el jack exacto de la Stratocaster con el input del amplificador
+    const plugMat = std(0xd8dde8, 0.18, 0.92);
+    const cableCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(1.949, 0.163, -0.689),
+      new THREE.Vector3(1.965, 0.125, -0.635),
+      new THREE.Vector3(2.03, 0.015, -0.64),
+      new THREE.Vector3(2.14, 0.012, -0.78),
+      new THREE.Vector3(2.17, 0.22, -0.98),
+      new THREE.Vector3(2.182, 0.5, -1.113),
+    ]);
+    const cable = new THREE.Mesh(
+      new THREE.TubeGeometry(cableCurve, 36, 0.0052, 6, false),
+      std(0x0b0c10, 0.65, 0.15)
+    );
+    const ampPlug = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.036, 10), plugMat);
+    ampPlug.rotation.set(Math.PI / 2, -0.34, 0);
+    ampPlug.position.set(2.182, 0.5, -1.113);
+    this.staticGroup.add(cable, ampPlug);
+
+    // 2. Electro-Acústica Stagg Cutaway Roja colgada en soporte de pared en ángulo 3/4 natural
+    //    Placa del soporte exactamente al ras de la pared trasera (z = -1.98)
+    const acoustic = buildRedAcousticGuitar({ withWallHanger: true, wallOffsetZ: -0.12 });
+    acoustic.position.set(2.44, 1.56, -1.853);
+    acoustic.rotation.set(0.035, 0.06, 0);
+    acoustic.scale.setScalar(1.06);
     acoustic.traverse((o) => (o.castShadow = this.q.shadows));
     this.acoustic = acoustic;
     this.dynamicGroup.add(acoustic);
-    this.registerPickable(acoustic, 'acustica', 'Acústica Roja · click para rasguear');
+    this.registerPickable(acoustic, 'acustica', 'Acústica Stagg Roja · click para rasguear');
   }
 
   // ── Chimuelo (modelo anatómico realista en cat.js, sin easter egg) ──────────
@@ -1235,7 +1275,7 @@ export class StudioRoomScene {
     this.acousticT = 0;
   }
 
-  // ── Ambiente: polvo + luciérnagas ──────────────────────────────────────────
+  // ── Ambiente: polvo en el estudio + luciérnagas nocturnas fuera de la ventana ──
   buildAmbience() {
     const n = this.q.dust;
     const pos = new Float32Array(n * 3);
@@ -1248,9 +1288,35 @@ export class StudioRoomScene {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.dust = new THREE.Points(
       geo,
-      new THREE.PointsMaterial({ color: 0xffe9c8, size: 0.016, transparent: true, opacity: 0.3, depthWrite: false })
+      new THREE.PointsMaterial({ color: 0xffe9c8, size: 0.017, transparent: true, opacity: 0.34, depthWrite: false })
     );
     this.dynamicGroup.add(this.dust);
+
+    // Luciérnagas nocturnas suaves flotando afuera de la ventana y junto al haz lunar
+    const ffCount = this.q.mobile ? 12 : 22;
+    const ffPos = new Float32Array(ffCount * 3);
+    this.fireflyMeta = [];
+    for (let i = 0; i < ffCount; i++) {
+      const x = -3.45 + Math.random() * 0.6;
+      const y = 1.1 + Math.random() * 1.4;
+      const z = -1.05 + Math.random() * 1.7;
+      ffPos[i * 3] = x;
+      ffPos[i * 3 + 1] = y;
+      ffPos[i * 3 + 2] = z;
+      this.fireflyMeta.push({ x, y, z, phase: Math.random() * Math.PI * 2, speed: 0.6 + Math.random() * 0.9 });
+    }
+    const ffGeo = new THREE.BufferGeometry();
+    ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+    this.fireflyMat = new THREE.PointsMaterial({
+      color: 0xd9ff9b,
+      size: 0.036,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.fireflies = new THREE.Points(ffGeo, this.fireflyMat);
+    this.dynamicGroup.add(this.fireflies);
   }
 
   // ── Interacción ────────────────────────────────────────────────────────────
@@ -1411,7 +1477,7 @@ export class StudioRoomScene {
   animate = () => {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.animate);
-    if (!this.visible || document.hidden) {
+    if (!this.visible || document.hidden || this.contextLost) {
       this.timer.reset();
       return;
     }
@@ -1573,6 +1639,19 @@ export class StudioRoomScene {
       // Polvo suave
       this.dust.rotation.y = Math.sin(t * 0.12) * 0.04;
       this.dust.position.y = Math.sin(t * 0.3) * 0.03;
+
+      // Luciérnagas nocturnas afuera de la ventana
+      if (this.fireflies && this.fireflyMeta) {
+        const ffArr = this.fireflies.geometry.attributes.position.array;
+        for (let i = 0; i < this.fireflyMeta.length; i++) {
+          const m = this.fireflyMeta[i];
+          ffArr[i * 3] = m.x + Math.sin(t * m.speed * 0.6 + m.phase) * 0.08;
+          ffArr[i * 3 + 1] = m.y + Math.sin(t * m.speed + m.phase * 1.4) * 0.12;
+          ffArr[i * 3 + 2] = m.z + Math.cos(t * m.speed * 0.75 + m.phase) * 0.1;
+        }
+        this.fireflies.geometry.attributes.position.needsUpdate = true;
+        this.fireflyMat.opacity = 0.45 + 0.3 * Math.sin(t * 1.6);
+      }
     }
     this.shaftMat.uniforms.uTime.value = t;
 
@@ -1667,6 +1746,8 @@ export class StudioRoomScene {
         m.dispose();
       });
     });
+    this.renderer.domElement?.removeEventListener('webglcontextlost', this.onContextLost);
+    this.renderer.domElement?.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.renderer.dispose();
     this.renderer.forceContextLoss?.();
     if (this.renderer.domElement?.parentNode) this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
